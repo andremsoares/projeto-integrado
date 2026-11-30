@@ -2,7 +2,470 @@ import sqlite3
 from datetime import datetime
 from banco import conectar
 
-# cadastro de item no estoque
+UNIDADES_VALIDAS = ("g", "ml", "un", "l", "kg")
+
+
+# cálculo de status de estoque
+
+def calcular_status_estoque(quantidade, estoque_minimo, estoque_ideal):
+    if quantidade is None:
+        return "Não informado"
+    if quantidade == 0:
+        return "Fora de estoque"
+    if estoque_minimo is None or estoque_ideal is None:
+        return "Não informado"
+    if quantidade >= estoque_ideal:
+        return "Estoque ideal"
+    elif quantidade <= estoque_minimo:
+        return "Estoque crítico"
+
+    if estoque_ideal <= estoque_minimo:
+        return "Estoque baixo"
+
+    porcentagem = (quantidade - estoque_minimo) / (estoque_ideal - estoque_minimo) * 100
+
+    if porcentagem >= 50:
+        return "Estoque médio"
+    else:
+        return "Estoque baixo"
+
+
+# =====================================================================
+# MOTORES PARA INTERFACE WEB (STREAMLIT)
+# =====================================================================
+
+def listar_estoque_motor(nome="", prioridade="", incluir_inativos=False, apenas_inativos=False):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        if apenas_inativos:
+            condicao = "WHERE ativo = 0"
+        elif incluir_inativos:
+            condicao = ""
+        else:
+            condicao = "WHERE ativo = 1"
+
+        cursor.execute(f"""
+            SELECT id, ingrediente, unidade, quantidade,
+                   custo_unitario, estoque_minimo, estoque_ideal, ativo
+            FROM estoque
+            {condicao}
+            ORDER BY ingrediente ASC
+        """)
+        registros = cursor.fetchall()
+    finally:
+        conexao.close()
+
+    nome_filtro = nome.strip().lower() if nome else ""
+    prio_filtro = prioridade.strip().lower() if prioridade else ""
+    resultado = []
+
+    for r in registros:
+        ingrediente = r["ingrediente"]
+        if nome_filtro and nome_filtro not in ingrediente.lower():
+            continue
+
+        status = (
+            "Desativado"
+            if r["ativo"] == 0
+            else calcular_status_estoque(r["quantidade"], r["estoque_minimo"], r["estoque_ideal"])
+        )
+
+        if prio_filtro and prio_filtro != status.lower():
+            continue
+
+        resultado.append({
+            "id": r["id"],
+            "codigo": f"#ING{r['id']:03d}",
+            "ingrediente": ingrediente,
+            "unidade": r["unidade"],
+            "quantidade": float(r["quantidade"] or 0.0),
+            "custo_unitario": float(r["custo_unitario"] or 0.0),
+            "estoque_minimo": float(r["estoque_minimo"] or 0.0),
+            "estoque_ideal": float(r["estoque_ideal"] or 0.0),
+            "ativo": r["ativo"],
+            "status": status,
+        })
+
+    return resultado
+
+
+def lista_reposicao_motor(apenas_urgentes=False):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        if apenas_urgentes:
+            condicao = "ativo = 1 AND quantidade <= estoque_minimo"
+        else:
+            condicao = "ativo = 1 AND quantidade < estoque_ideal"
+
+        cursor.execute(f"""
+            SELECT id, ingrediente, unidade, quantidade,
+                   custo_unitario, estoque_minimo, estoque_ideal
+            FROM estoque
+            WHERE {condicao}
+            ORDER BY CASE WHEN estoque_ideal > 0 THEN (quantidade * 1.0 / estoque_ideal) ELSE 0 END ASC,
+                     ingrediente ASC
+        """)
+        itens = cursor.fetchall()
+    finally:
+        conexao.close()
+
+    resultado = []
+    for item in itens:
+        qtd_atual = float(item["quantidade"] or 0.0)
+        qtd_ideal = float(item["estoque_ideal"] or 0.0)
+        custo_unit = float(item["custo_unitario"] or 0.0)
+        qtd_repor = round(max(0.0, qtd_ideal - qtd_atual), 3)
+        custo_est = round(qtd_repor * custo_unit, 2)
+
+        resultado.append({
+            "id": item["id"],
+            "codigo": f"#ING{item['id']:03d}",
+            "ingrediente": item["ingrediente"],
+            "unidade": item["unidade"],
+            "quantidade": qtd_atual,
+            "estoque_ideal": qtd_ideal,
+            "quantidade_repor": qtd_repor,
+            "custo_estimado": custo_est,
+            "status": calcular_status_estoque(qtd_atual, item["estoque_minimo"], qtd_ideal),
+        })
+
+    return resultado
+
+
+def cadastrar_estoque_motor(nome, unidade, quantidade, custo_unitario, estoque_minimo, estoque_ideal):
+    nome_limpo = nome.strip() if nome else ""
+    unidade_limpa = unidade.strip().lower() if unidade else ""
+
+    if not nome_limpo:
+        return False, "O nome do ingrediente não pode ficar vazio."
+    if unidade_limpa not in UNIDADES_VALIDAS:
+        return False, f"Unidade inválida. Escolha entre: {', '.join(UNIDADES_VALIDAS)}."
+    if quantidade < 0 or custo_unitario < 0 or estoque_minimo < 0:
+        return False, "Quantidade, custo e estoque mínimo não podem ser negativos."
+    if estoque_ideal <= 0 or estoque_ideal <= estoque_minimo:
+        return False, "O estoque ideal deve ser maior que zero e maior que o estoque mínimo."
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            INSERT INTO estoque (ingrediente, unidade, quantidade, custo_unitario, estoque_minimo, estoque_ideal, ativo)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
+        """, (
+            nome_limpo,
+            unidade_limpa,
+            round(float(quantidade), 3),
+            round(float(custo_unitario), 2),
+            round(float(estoque_minimo), 3),
+            round(float(estoque_ideal), 3),
+        ))
+
+        ingrediente_id = cursor.lastrowid
+
+        if quantidade > 0:
+            agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            custo_total = round(float(quantidade) * float(custo_unitario), 2)
+            cursor.execute("""
+                INSERT INTO movimentacoes_estoque (ingrediente_id, tipo, quantidade, custo_total, data_hora)
+                VALUES (?, 'entrada', ?, ?, ?)
+            """, (ingrediente_id, round(float(quantidade), 3), custo_total, agora))
+
+        conexao.commit()
+        return True, f"Ingrediente '{nome_limpo.capitalize()}' cadastrado com sucesso!"
+    except sqlite3.IntegrityError:
+        conexao.rollback()
+        return False, "Não foi possível cadastrar: verifique se já existe um ingrediente com esse nome."
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def editar_estoque_motor(ingrediente_id, novo_nome, nova_unidade, nova_quantidade, novo_custo, novo_min, novo_ideal):
+    nome_limpo = novo_nome.strip() if novo_nome else ""
+    unidade_limpa = nova_unidade.strip().lower() if nova_unidade else ""
+
+    if not nome_limpo:
+        return False, "O nome do ingrediente não pode ficar vazio."
+    if unidade_limpa not in UNIDADES_VALIDAS:
+        return False, f"Unidade inválida. Escolha entre: {', '.join(UNIDADES_VALIDAS)}."
+    if nova_quantidade < 0 or novo_custo < 0 or novo_min < 0:
+        return False, "Quantidade, custo e estoque mínimo não podem ser negativos."
+    if novo_ideal <= 0 or novo_ideal <= novo_min:
+        return False, "O estoque ideal deve ser maior que zero e maior que o estoque mínimo."
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, quantidade
+            FROM estoque
+            WHERE id = ? AND ativo = 1
+        """, (ingrediente_id,))
+        registro = cursor.fetchone()
+
+        if not registro:
+            return False, "Ingrediente não encontrado ou desativado."
+
+        qtd_nova = round(float(nova_quantidade), 3)
+        custo_novo = round(float(novo_custo), 2)
+
+        cursor.execute("""
+            UPDATE estoque
+            SET ingrediente = ?,
+                unidade = ?,
+                quantidade = ?,
+                custo_unitario = ?,
+                estoque_minimo = ?,
+                estoque_ideal = ?
+            WHERE id = ?
+        """, (
+            nome_limpo,
+            unidade_limpa,
+            qtd_nova,
+            custo_novo,
+            round(float(novo_min), 3),
+            round(float(novo_ideal), 3),
+            ingrediente_id,
+        ))
+
+        if qtd_nova != float(registro["quantidade"]):
+            diferenca = round(abs(qtd_nova - float(registro["quantidade"])), 3)
+            custo_diferenca = round(diferenca * custo_novo, 2)
+            agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            cursor.execute("""
+                INSERT INTO movimentacoes_estoque (ingrediente_id, tipo, quantidade, custo_total, data_hora)
+                VALUES (?, 'ajuste', ?, ?, ?)
+            """, (ingrediente_id, diferenca, custo_diferenca, agora))
+
+        conexao.commit()
+        return True, f"Ingrediente '{nome_limpo.capitalize()}' atualizado com sucesso!"
+    except sqlite3.IntegrityError:
+        conexao.rollback()
+        return False, "Erro ao atualizar: já existe outro ingrediente com esse nome."
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def registrar_compra_motor(ingrediente_id, quantidade_comprada, novo_custo_unitario):
+    if quantidade_comprada <= 0:
+        return False, "A quantidade comprada deve ser maior que zero."
+    if novo_custo_unitario < 0:
+        return False, "O custo unitário não pode ser negativo."
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, ingrediente, unidade, quantidade, custo_unitario
+            FROM estoque
+            WHERE id = ? AND ativo = 1
+        """, (ingrediente_id,))
+        registro = cursor.fetchone()
+
+        if not registro:
+            return False, "Ingrediente não encontrado ou desativado."
+
+        qtd_comp = round(float(quantidade_comprada), 3)
+        custo_unit = round(float(novo_custo_unitario), 2)
+        nova_qtd = round(float(registro["quantidade"]) + qtd_comp, 3)
+        custo_total = round(qtd_comp * custo_unit, 2)
+        agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        cursor.execute("""
+            UPDATE estoque
+            SET quantidade = ?,
+                custo_unitario = ?
+            WHERE id = ?
+        """, (nova_qtd, custo_unit, ingrediente_id))
+
+        cursor.execute("""
+            INSERT INTO movimentacoes_estoque (ingrediente_id, tipo, quantidade, custo_total, data_hora)
+            VALUES (?, 'entrada', ?, ?, ?)
+        """, (ingrediente_id, qtd_comp, custo_total, agora))
+
+        conexao.commit()
+        return True, (
+            f"Compra de {qtd_comp:g} {registro['unidade']} de '{registro['ingrediente']}' "
+            f"registrada! (Total: R$ {custo_total:.2f})"
+        )
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def registrar_perda_motor(ingrediente_id, quantidade_perdida):
+    if quantidade_perdida <= 0:
+        return False, "A quantidade descartada deve ser maior que zero."
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, ingrediente, unidade, quantidade, custo_unitario
+            FROM estoque
+            WHERE id = ? AND ativo = 1
+        """, (ingrediente_id,))
+        registro = cursor.fetchone()
+
+        if not registro:
+            return False, "Ingrediente não encontrado ou desativado."
+
+        saldo_atual = float(registro["quantidade"])
+        if saldo_atual == 0:
+            return False, f"O ingrediente '{registro['ingrediente']}' já está com saldo zerado."
+
+        qtd_perd = round(float(quantidade_perdida), 3)
+        if qtd_perd > saldo_atual:
+            return False, (
+                f"Quantidade descartada ({qtd_perd:g} {registro['unidade']}) "
+                f"maior que o saldo atual ({saldo_atual:g} {registro['unidade']})."
+            )
+
+        nova_qtd = round(saldo_atual - qtd_perd, 3)
+        custo_perda = round(qtd_perd * float(registro["custo_unitario"]), 2)
+        agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        cursor.execute("""
+            UPDATE estoque
+            SET quantidade = ?
+            WHERE id = ?
+        """, (nova_qtd, ingrediente_id))
+
+        cursor.execute("""
+            INSERT INTO movimentacoes_estoque (ingrediente_id, tipo, quantidade, custo_total, data_hora)
+            VALUES (?, 'perda', ?, ?, ?)
+        """, (ingrediente_id, qtd_perd, custo_perda, agora))
+
+        conexao.commit()
+        return True, (
+            f"Perda de {qtd_perd:g} {registro['unidade']} de '{registro['ingrediente']}' "
+            f"registrada (Prejuízo: R$ {custo_perda:.2f})."
+        )
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def desativar_ingrediente_motor(ingrediente_id):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, ingrediente, quantidade, unidade
+            FROM estoque
+            WHERE id = ? AND ativo = 1
+        """, (ingrediente_id,))
+        registro = cursor.fetchone()
+
+        if not registro:
+            return False, "Ingrediente não encontrado ou já desativado."
+
+        cursor.execute("""
+            UPDATE estoque
+            SET ativo = 0
+            WHERE id = ?
+        """, (ingrediente_id,))
+        conexao.commit()
+
+        aviso_saldo = ""
+        if float(registro["quantidade"]) > 0:
+            aviso_saldo = f" (Saldo mantido: {registro['quantidade']:g} {registro['unidade']})"
+
+        return True, f"Ingrediente '{registro['ingrediente']}' desativado com sucesso!{aviso_saldo}"
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def reativar_ingrediente_motor(ingrediente_id):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, ingrediente
+            FROM estoque
+            WHERE id = ? AND ativo = 0
+        """, (ingrediente_id,))
+        registro = cursor.fetchone()
+
+        if not registro:
+            return False, "Ingrediente não encontrado ou já está ativo."
+
+        cursor.execute("""
+            UPDATE estoque
+            SET ativo = 1
+            WHERE id = ?
+        """, (ingrediente_id,))
+        conexao.commit()
+
+        return True, f"Ingrediente '{registro['ingrediente']}' reativado com sucesso!"
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def listar_movimentacoes_motor(tipo=""):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        query_base = """
+            SELECT
+                m.id,
+                m.data_hora,
+                e.ingrediente,
+                e.unidade,
+                m.tipo,
+                m.quantidade,
+                m.custo_total
+            FROM movimentacoes_estoque m
+            INNER JOIN estoque e ON m.ingrediente_id = e.id
+        """
+        tipo_limpo = tipo.strip().lower() if tipo else ""
+        if tipo_limpo:
+            cursor.execute(
+                query_base + " WHERE m.tipo = ? ORDER BY m.data_hora DESC, m.id DESC",
+                (tipo_limpo,),
+            )
+        else:
+            cursor.execute(query_base + " ORDER BY m.data_hora DESC, m.id DESC")
+
+        registros = cursor.fetchall()
+    finally:
+        conexao.close()
+
+    return [
+        {
+            "id": m["id"],
+            "codigo": f"#MOV{m['id']:03d}",
+            "data_hora": m["data_hora"],
+            "ingrediente": m["ingrediente"],
+            "unidade": m["unidade"],
+            "tipo": m["tipo"],
+            "quantidade": float(m["quantidade"] or 0.0),
+            "custo_total": float(m["custo_total"] or 0.0),
+        }
+        for m in registros
+    ]
+
+
+# =====================================================================
+# FUNÇÕES DE TERMINAL (CLI ORIGINAL)
+# =====================================================================
 
 def cadastrar_estoque():
     print("\n--- CADASTRAR INGREDIENTE ---")
@@ -47,30 +510,6 @@ def cadastrar_estoque():
     finally:
         conexao.close()
 
-
-# cálculo de status de estoque
-
-def calcular_status_estoque(quantidade, estoque_minimo, estoque_ideal):
-    if quantidade is None:
-        return "Não informado"
-    if quantidade == 0:
-        return "Fora de estoque"
-    if estoque_minimo is None or estoque_ideal is None:
-        return "Não informado"
-    if quantidade >= estoque_ideal:
-        return "Estoque ideal"
-    elif quantidade <= estoque_minimo:
-        return "Estoque crítico"
-
-    porcentagem = (quantidade - estoque_minimo) / (estoque_ideal - estoque_minimo) * 100
-
-    if porcentagem >= 50:
-        return "Estoque médio"
-    else:
-        return "Estoque baixo"
-
-
-# consulta o estoque
 
 def consultar_estoque(nome="", prioridade=""):
     conexao = conectar()
@@ -130,8 +569,6 @@ def consultar_estoque(nome="", prioridade=""):
         print("Nenhum ingrediente corresponde aos filtros.")
 
 
-# busca por prioridade
-
 def prioridade_estoque():
     print("\n--- PESQUISAR ESTOQUE ---")
     print("Pressione ENTER para ignorar um filtro.")
@@ -141,8 +578,6 @@ def prioridade_estoque():
 
     consultar_estoque(nome, prioridade)
 
-
-# modificar estoque
 
 def editar_estoque():
     print("\n--- EDITAR INGREDIENTE ---")
@@ -232,8 +667,6 @@ def editar_estoque():
         conexao.close()
 
 
-# registrar compra
-
 def registrar_compra():
     print("\n--- REGISTRAR COMPRA / REPOSIÇÃO ---")
     conexao = conectar()
@@ -313,8 +746,6 @@ def registrar_compra():
     finally:
         conexao.close()
 
-
-# registrar perda
 
 def registrar_perda():
     print("\n--- REGISTRAR PERDA / DESPERDÍCIO ---")
@@ -400,8 +831,6 @@ def registrar_perda():
         conexao.close()
 
 
-# histórico de movimentações
-
 def consultar_movimentacoes():
     print("\n--- HISTÓRICO DE MOVIMENTAÇÕES ---")
     print("1 - Todas as movimentações")
@@ -484,8 +913,6 @@ def consultar_movimentacoes():
         print(f"{codigo} | {mov['data_hora']} | {mov['ingrediente']} | {tipo_formatado} | {quantidade_formatada} | {valor_formatado}")
 
 
-# desativar ingrediente
-
 def desativar_ingrediente():
     print("\n--- DESATIVAR INGREDIENTE ---")
     conexao = conectar()
@@ -550,8 +977,6 @@ def desativar_ingrediente():
     finally:
         conexao.close()
 
-
-# lista de reposição
 
 def lista_reposicao():
     print("\n--- LISTA DE REPOSIÇÃO / COMPRAS ---")

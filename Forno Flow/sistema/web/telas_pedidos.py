@@ -1,5 +1,11 @@
 import streamlit as st
+import pandas as pd
 from web.notificacoes import notificar
+from web.graficos import (
+    grafico_pizza_status,
+    grafico_linha_area,
+    agrupar_evolucao_diaria,
+)
 from setores.telas.receitas import listar_produtos_ativos
 from setores.telas.pedidos import (
     registrar_pedido_motor,
@@ -36,7 +42,6 @@ def _aba_registrar_pedido():
 
     col_carrinho, col_checkout = st.columns([1.2, 1])
 
-    # Coluna 1: Seleção e resumo de itens
     with col_carrinho:
         st.markdown("#### 1. Montar Itens do Pedido")
         c_prod, c_qtd = st.columns([1.6, 0.8])
@@ -107,7 +112,6 @@ def _aba_registrar_pedido():
             subtotal = round(subtotal, 2)
             st.metric("Subtotal dos Produtos", f"R$ {subtotal:.2f}")
 
-    # Coluna 2: Dados do cliente, pagamento e entrega
     with col_checkout:
         st.markdown("#### 2. Dados do Cliente e Entrega")
         cliente = st.text_input("Nome do cliente:", key="ped_cliente")
@@ -174,10 +178,23 @@ def _aba_fila_ativos():
     qtd_preparo = sum(1 for p in ativos if p["status"] == "em preparo")
     qtd_rota = sum(1 for p in ativos if p["status"] == "saiu para entrega")
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("🟡 Aguardando Início", qtd_aprovados)
-    c2.metric("🔥 Em Preparo", qtd_preparo)
-    c3.metric("🛵 Saiu para Entrega", qtd_rota)
+    col_kpi, col_pizza = st.columns([1.2, 1])
+
+    with col_kpi:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("🟡 Aguardando Início", qtd_aprovados)
+        c2.metric("🔥 Em Preparo", qtd_preparo)
+        c3.metric("🛵 Saiu para Entrega", qtd_rota)
+
+    with col_pizza:
+        df_fila = pd.DataFrame({
+            "Status": ["Aprovado", "Em Preparo", "Saiu para Entrega"],
+            "Quantidade": [qtd_aprovados, qtd_preparo, qtd_rota],
+        })
+        df_fila = df_fila[df_fila["Quantidade"] > 0]
+        if not df_fila.empty:
+            fig_fila = grafico_pizza_status(df_fila, "Status", "Quantidade", altura=260)
+            st.plotly_chart(fig_fila, use_container_width=True, key="ped_pizza_fila")
 
     st.divider()
 
@@ -210,7 +227,6 @@ def _aba_fila_ativos():
                 )
 
             with col_acoes:
-                # Botão de avançar status conforme fluxo operacional
                 if status == "aprovado":
                     if st.button("🔥 Iniciar Preparo", key=f"av_{pid}", type="primary", use_container_width=True):
                         ok, res = avancar_status_motor(pid)
@@ -233,7 +249,6 @@ def _aba_fila_ativos():
                 elif status == "saiu para entrega":
                     st.info("Em rota. Conclusão com código na **Aba Delivery**.")
 
-                # Cancelamento com aviso de estorno condicional
                 with st.popover("❌ Cancelar Pedido", use_container_width=True):
                     if status == "aprovado":
                         st.warning("Como ainda está **aprovado**, os insumos serão **devolvidos** ao estoque.")
@@ -257,6 +272,43 @@ def _aba_historico_pedidos():
     if not historico:
         st.info("Nenhum pedido concluído ou cancelado até o momento.")
         return
+
+    # gráficos do histórico, pizza e linha com área preenchida
+    col_g1, col_g2 = st.columns([1, 1.4])
+
+    with col_g1:
+        st.markdown("#### Status dos Pedidos (%)")
+        qtd_conc = sum(1 for p in historico if p["status"] == "concluido")
+        qtd_canc = sum(1 for p in historico if p["status"] == "cancelado")
+        df_st = pd.DataFrame({
+            "Status": ["Concluído", "Cancelado"],
+            "Quantidade": [qtd_conc, qtd_canc],
+        })
+        df_st = df_st[df_st["Quantidade"] > 0]
+        if not df_st.empty:
+            fig_st = grafico_pizza_status(df_st, "Status", "Quantidade", altura=300)
+            st.plotly_chart(fig_st, use_container_width=True, key="ped_pizza_hist")
+
+    with col_g2:
+        st.markdown("#### Evolução Diária de Vendas Concluídas (R$)")
+        concluidos = [p for p in historico if p["status"] == "concluido"]
+        df_evol = agrupar_evolucao_diaria(concluidos, col_data="data_hora", col_valor="valor_total")
+        if not df_evol.empty:
+            fig_evol = grafico_linha_area(
+                df_evol,
+                col_x="Data",
+                col_y="Valor",
+                cor_linha="#10B981",
+                cor_area="rgba(16, 185, 129, 0.20)",
+                prefixo_y="R$ ",
+                titulo_y="Total (R$)",
+                altura=300,
+            )
+            st.plotly_chart(fig_evol, use_container_width=True, key="ped_area_hist")
+        else:
+            st.info("Sem pedidos concluídos para exibir a evolução.")
+
+    st.divider()
 
     col_f1, col_f2 = st.columns([1, 1.5])
     with col_f1:
@@ -295,15 +347,22 @@ def _aba_historico_pedidos():
 def secao_pedidos():
     st.subheader("Gestão de Pedidos")
 
-    sub1, sub2, sub3 = st.tabs([
-        "🛒 Novo Pedido",
-        "🔥 Fila Ativa",
-        "📜 Histórico",
-    ])
+    sub = st.radio(
+        "Sub-seção Pedidos:",
+        options=[
+            "🛒 Novo Pedido",
+            "🔥 Fila Ativa",
+            "📜 Histórico",
+        ],
+        horizontal=True,
+        key="nav_cozinha_pedidos",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    with sub1:
+    if sub == "🛒 Novo Pedido":
         _aba_registrar_pedido()
-    with sub2:
+    elif sub == "🔥 Fila Ativa":
         _aba_fila_ativos()
-    with sub3:
+    elif sub == "📜 Histórico":
         _aba_historico_pedidos()

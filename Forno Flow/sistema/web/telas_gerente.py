@@ -1,6 +1,12 @@
 import streamlit as st
 import pandas as pd
 from web.notificacoes import notificar, exibir_notificacoes
+from web.graficos import (
+    grafico_pizza_status,
+    grafico_barras,
+    grafico_linha_area,
+    agrupar_evolucao_diaria,
+)
 from autenticacao import listar_usuarios_acesso, definir_senha_motor
 from setores.financeiro import (
     resumo_financeiro_motor,
@@ -9,6 +15,7 @@ from setores.financeiro import (
     entregas_cancelamentos_motor,
 )
 from setores.delivery import buscar_entregas
+from setores.telas.pedidos import listar_pedidos
 
 
 def _aba_painel_executivo():
@@ -50,7 +57,55 @@ def _aba_painel_executivo():
 
     st.divider()
 
-    # Linha 2: Gráficos de Rentabilidade e Demanda por Bairro
+    # gráfico de pizza status de pedidos
+    pedidos_ativos = [dict(p) for p in listar_pedidos(apenas_ativos=True)]
+    pedidos_hist = [dict(p) for p in listar_pedidos(apenas_ativos=False)]
+    todos_pedidos = pedidos_ativos + pedidos_hist
+
+    col_status, col_evol = st.columns([1, 1.3])
+
+    with col_status:
+        st.markdown("#### Distribuição de Pedidos por Status (%)")
+        if todos_pedidos:
+            mapa_labels = {
+                "aprovado": "Aprovado",
+                "em preparo": "Em Preparo",
+                "saiu para entrega": "Saiu para Entrega",
+                "concluido": "Concluído",
+                "cancelado": "Cancelado",
+            }
+            df_st = (
+                pd.Series([mapa_labels.get(p["status"], p["status"].capitalize()) for p in todos_pedidos])
+                .value_counts()
+                .reset_index()
+            )
+            df_st.columns = ["Status", "Quantidade"]
+            fig_st = grafico_pizza_status(df_st, "Status", "Quantidade")
+            st.plotly_chart(fig_st, use_container_width=True, key="ger_pizza_status")
+        else:
+            st.info("Nenhum pedido registrado para exibir o status.")
+
+    with col_evol:
+        st.markdown("#### Evolução do Faturamento Diário (R$)")
+        concluidos = [p for p in pedidos_hist if p["status"] == "concluido"]
+        df_evol = agrupar_evolucao_diaria(concluidos, col_data="data_hora", col_valor="valor_total")
+        if not df_evol.empty:
+            fig_evol = grafico_linha_area(
+                df_evol,
+                col_x="Data",
+                col_y="Valor",
+                cor_linha="#6366F1",
+                cor_area="rgba(99, 102, 241, 0.20)",
+                prefixo_y="R$ ",
+                titulo_y="Faturamento (R$)",
+            )
+            st.plotly_chart(fig_evol, use_container_width=True, key="ger_area_faturamento")
+        else:
+            st.info("Nenhum pedido concluído para montar a curva de evolução.")
+
+    st.divider()
+
+    # grafico de barra rentabilidade
     col_graf1, col_graf2 = st.columns(2)
 
     with col_graf1:
@@ -64,9 +119,16 @@ def _aba_painel_executivo():
                     "lucro_total": "Lucro (R$)",
                 }
             )
-            st.bar_chart(
-                df_prod.set_index("Produto")[["Receita (R$)", "Custo (R$)", "Lucro (R$)"]]
+            fig_prod = grafico_barras(
+                df_prod,
+                col_x="Produto",
+                col_y=["Receita (R$)", "Custo (R$)", "Lucro (R$)"],
+                cores=["#3B82F6", "#F59E0B", "#10B981"],
+                prefixo_y="R$ ",
+                titulo_y="Valor (R$)",
+                agrupado=True,
             )
+            st.plotly_chart(fig_prod, use_container_width=True, key="ger_bar_prod")
         else:
             st.info("Nenhum pedido concluído neste período para gerar o gráfico de produtos.")
 
@@ -80,11 +142,18 @@ def _aba_painel_executivo():
                     "total_taxas": "Taxas (R$)",
                 }
             )
-            st.bar_chart(df_bairros.set_index("Bairro")[["Entregas"]])
+            fig_bairros = grafico_barras(
+                df_bairros,
+                col_x="Bairro",
+                col_y="Entregas",
+                cores="#8B5CF6",
+                titulo_y="Entregas",
+            )
+            st.plotly_chart(fig_bairros, use_container_width=True, key="ger_bar_bairros")
         else:
             st.info("Nenhuma entrega concluída neste período.")
 
-    # Linha 3: Tabela de Engenharia de Cardápio
+    # tabela de engenharia de cardápio
     if ranking:
         st.markdown("#### Engenharia de Cardápio (Volume vs. Margem)")
         df_tabela = pd.DataFrame(ranking)[
@@ -176,17 +245,22 @@ def tela_gerente():
     st.title("👔 Painel do Gerente")
     exibir_notificacoes()
 
-    aba1, aba2, aba3 = st.tabs([
-        "📊 Painel Executivo",
-        "🔐 Gerenciar Senhas",
-        "🛵 Códigos de Entrega",
-    ])
+    aba = st.radio(
+        "Seção do Gerente:",
+        options=[
+            "📊 Painel Executivo",
+            "🔐 Gerenciar Senhas",
+            "🛵 Códigos de Entrega",
+        ],
+        horizontal=True,
+        key="nav_gerente_principal",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    with aba1:
+    if aba == "📊 Painel Executivo":
         _aba_painel_executivo()
-
-    with aba2:
+    elif aba == "🔐 Gerenciar Senhas":
         _aba_gerenciar_senhas()
-
-    with aba3:
+    elif aba == "🛵 Códigos de Entrega":
         _aba_contingencia_delivery()

@@ -1,6 +1,13 @@
 import streamlit as st
+import pandas as pd
 from web.notificacoes import notificar, exibir_notificacoes
 from web.telas_pedidos import secao_pedidos
+from web.graficos import (
+    grafico_pizza_status,
+    grafico_barras,
+    grafico_linha_area,
+    agrupar_evolucao_diaria,
+)
 from setores.telas.estoque import (
     UNIDADES_VALIDAS,
     listar_estoque_motor,
@@ -23,20 +30,25 @@ from setores.telas.receitas import (
 )
 
 
-# telas de estoque
-
 def _secao_estoque():
     st.subheader("Gestão de Estoque e Insumos")
 
-    sub1, sub2, sub3, sub4, sub5 = st.tabs([
-        "📋 Consultar Estoque",
-        "🛒 Lista de Reposição",
-        "📥 Compra / 🗑️ Perda",
-        "➕ Cadastrar / ✏️ Editar",
-        "📜 Extrato de Movimentações",
-    ])
+    sub = st.radio(
+        "Sub-seção Estoque:",
+        options=[
+            "📋 Consultar Estoque",
+            "🛒 Lista de Reposição",
+            "📥 Compra / 🗑️ Perda",
+            "➕ Cadastrar / ✏️ Editar",
+            "📜 Extrato de Movimentações",
+        ],
+        horizontal=True,
+        key="nav_cozinha_estoque",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    with sub1:
+    if sub == "📋 Consultar Estoque":
         col_f1, col_f2 = st.columns([1.5, 1])
         with col_f1:
             filtro_nome = st.text_input("Buscar ingrediente por nome:", key="est_busca_nome")
@@ -69,22 +81,37 @@ def _secao_estoque():
         if not itens:
             st.info("Nenhum ingrediente encontrado.")
         else:
-            tabela = [
-                {
-                    "Código": i["codigo"],
-                    "Ingrediente": i["ingrediente"].capitalize(),
-                    "Saldo Atual": f"{i['quantidade']:g} {i['unidade']}",
-                    "Mínimo": f"{i['estoque_minimo']:g} {i['unidade']}",
-                    "Ideal": f"{i['estoque_ideal']:g} {i['unidade']}",
-                    "Custo Unit.": f"R$ {i['custo_unitario']:.2f}",
-                    "Situação": "Ativo" if i["ativo"] == 1 else "Desativado",
-                    "Status": i["status"],
-                }
-                for i in itens
-            ]
-            st.dataframe(tabela, use_container_width=True, hide_index=True)
+            col_pizza, col_tab = st.columns([1, 1.8])
 
-    with sub2:
+            with col_pizza:
+                st.markdown("#### Status do Estoque (%)")
+                df_st_est = (
+                    pd.Series([i["status"] for i in itens])
+                    .value_counts()
+                    .reset_index()
+                )
+                df_st_est.columns = ["Status", "Quantidade"]
+                fig_est = grafico_pizza_status(df_st_est, "Status", "Quantidade", altura=320)
+                st.plotly_chart(fig_est, use_container_width=True, key="coz_pizza_estoque")
+
+            with col_tab:
+                st.markdown("#### Lista de Insumos")
+                tabela = [
+                    {
+                        "Código": i["codigo"],
+                        "Ingrediente": i["ingrediente"].capitalize(),
+                        "Saldo Atual": f"{i['quantidade']:g} {i['unidade']}",
+                        "Mínimo": f"{i['estoque_minimo']:g} {i['unidade']}",
+                        "Ideal": f"{i['estoque_ideal']:g} {i['unidade']}",
+                        "Custo Unit.": f"R$ {i['custo_unitario']:.2f}",
+                        "Situação": "Ativo" if i["ativo"] == 1 else "Desativado",
+                        "Status": i["status"],
+                    }
+                    for i in itens
+                ]
+                st.dataframe(tabela, use_container_width=True, hide_index=True)
+
+    elif sub == "🛒 Lista de Reposição":
         apenas_urgentes = st.checkbox("Mostrar apenas itens urgentes (Crítico ou Fora de estoque)", key="est_urgentes")
         reposicao = lista_reposicao_motor(apenas_urgentes=apenas_urgentes)
 
@@ -110,8 +137,7 @@ def _secao_estoque():
             ]
             st.dataframe(tabela_rep, use_container_width=True, hide_index=True)
 
-    # 3. Registrar compra ou perda
-    with sub3:
+    elif sub == "📥 Compra / 🗑️ Perda":
         itens_ativos = listar_estoque_motor()
         if not itens_ativos:
             st.warning("Cadastre ao menos um ingrediente antes de registrar movimentações.")
@@ -177,7 +203,7 @@ def _secao_estoque():
                     else:
                         st.error(f"❌ {msg}")
 
-    with sub4:
+    elif sub == "➕ Cadastrar / ✏️ Editar":
         col_cad, col_edit = st.columns(2)
 
         with col_cad:
@@ -275,7 +301,7 @@ def _secao_estoque():
                     else:
                         st.error(f"❌ {msg}")
 
-    with sub5:
+    elif sub == "📜 Extrato de Movimentações":
         tipo_filtro = st.selectbox(
             "Filtrar por tipo de movimentação:",
             options=["", "entrada", "saida_venda", "perda", "ajuste", "estorno"],
@@ -293,6 +319,45 @@ def _secao_estoque():
                 "ajuste": "Ajuste",
                 "estorno": "Estorno",
             }
+            movs_dicts = [dict(m) for m in movs]
+
+            col_bar_m, col_area_m = st.columns(2)
+            with col_bar_m:
+                st.markdown("#### Valor Movimentado por Tipo (R$)")
+                df_tipo = pd.DataFrame([
+                    {"Tipo": nomes_tipos.get(m["tipo"], m["tipo"]), "Valor": float(m["custo_total"])}
+                    for m in movs_dicts
+                ])
+                df_tipo = df_tipo.groupby("Tipo", as_index=False)["Valor"].sum()
+                fig_m_bar = grafico_barras(
+                    df_tipo,
+                    col_x="Tipo",
+                    col_y="Valor",
+                    cores=["#10B981", "#3B82F6", "#EF4444", "#F59E0B", "#8B5CF6"],
+                    prefixo_y="R$ ",
+                    titulo_y="Valor (R$)",
+                    altura=300,
+                )
+                st.plotly_chart(fig_m_bar, use_container_width=True, key="coz_bar_mov")
+
+            with col_area_m:
+                st.markdown("#### Evolução Diária de Movimentações (R$)")
+                df_evol_mov = agrupar_evolucao_diaria(movs_dicts, col_data="data_hora", col_valor="custo_total")
+                if not df_evol_mov.empty:
+                    fig_m_area = grafico_linha_area(
+                        df_evol_mov,
+                        col_x="Data",
+                        col_y="Valor",
+                        cor_linha="#F59E0B",
+                        cor_area="rgba(245, 158, 11, 0.20)",
+                        prefixo_y="R$ ",
+                        titulo_y="Valor (R$)",
+                        altura=300,
+                    )
+                    st.plotly_chart(fig_m_area, use_container_width=True, key="coz_area_mov")
+
+            st.divider()
+
             tabela_mov = [
                 {
                     "Código": m["codigo"],
@@ -302,7 +367,7 @@ def _secao_estoque():
                     "Quantidade": f"{m['quantidade']:g} {m['unidade']}",
                     "Valor Total": f"R$ {m['custo_total']:.2f}",
                 }
-                for m in movs
+                for m in movs_dicts
             ]
             st.dataframe(tabela_mov, use_container_width=True, hide_index=True)
 
@@ -310,19 +375,47 @@ def _secao_estoque():
 def _secao_receitas():
     st.subheader("Cardápio e Fichas Técnicas")
 
-    sub1, sub2, sub3, sub4 = st.tabs([
-        "🍕 Cardápio e Rentabilidade",
-        "📄 Consultar Ficha Técnica",
-        "➕ Cadastrar Produto / Receita",
-        "✏️ Editar Receita / Preço",
-    ])
+    sub = st.radio(
+        "Sub-seção Receitas:",
+        options=[
+            "🍕 Cardápio e Rentabilidade",
+            "📄 Consultar Ficha Técnica",
+            "➕ Cadastrar Produto / Receita",
+            "✏️ Editar Receita / Preço",
+        ],
+        horizontal=True,
+        key="nav_cozinha_receitas",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    # 1. Cardápio e rentabilidade
-    with sub1:
+    if sub == "🍕 Cardápio e Rentabilidade":
         cardapio = listar_produtos_ativos()
         if not cardapio:
             st.info("Nenhum produto ativo cadastrado no cardápio.")
         else:
+            df_card = pd.DataFrame([
+                {
+                    "Produto": p["nome"],
+                    "Venda (R$)": float(p["preco"]),
+                    "Custo (R$)": float(p["custo"]),
+                    "Lucro (R$)": float(p["lucro"]),
+                }
+                for p in cardapio
+            ])
+            st.markdown("#### Preço, Custo e Lucro Unitário por Produto")
+            fig_card = grafico_barras(
+                df_card,
+                col_x="Produto",
+                col_y=["Venda (R$)", "Custo (R$)", "Lucro (R$)"],
+                cores=["#3B82F6", "#F59E0B", "#10B981"],
+                prefixo_y="R$ ",
+                titulo_y="Valor (R$)",
+                altura=320,
+                agrupado=True,
+            )
+            st.plotly_chart(fig_card, use_container_width=True, key="coz_bar_cardapio")
+
             tabela = [
                 {
                     "ID": p["id"],
@@ -338,8 +431,7 @@ def _secao_receitas():
             ]
             st.dataframe(tabela, use_container_width=True, hide_index=True)
 
-    # 2. Ficha técnica detalhada
-    with sub2:
+    elif sub == "📄 Consultar Ficha Técnica":
         cardapio = listar_produtos_ativos()
         if not cardapio:
             st.info("Nenhum produto ativo cadastrado.")
@@ -371,8 +463,7 @@ def _secao_receitas():
                 ]
                 st.dataframe(tabela_ft, use_container_width=True, hide_index=True)
 
-    # 3. Cadastrar produto + ficha técnica
-    with sub3:
+    elif sub == "➕ Cadastrar Produto / Receita":
         insumos = listar_estoque_motor()
         if not insumos:
             st.warning("Cadastre ingredientes no estoque antes de criar uma receita.")
@@ -452,8 +543,7 @@ def _secao_receitas():
                     else:
                         st.error(f"❌ {msg}")
 
-    # 4. Editar receita, alterar preço ou desativar produto
-    with sub4:
+    elif sub == "✏️ Editar Receita / Preço":
         cardapio = listar_produtos_ativos()
         if not cardapio:
             st.info("Nenhum produto ativo disponível.")
@@ -558,15 +648,18 @@ def tela_cozinha():
     st.title("👨‍🍳 Aba Cozinha")
     exibir_notificacoes()
 
-    aba1, aba2, aba3 = st.tabs([
-        "📋 Pedidos",
-        "📦 Estoque",
-        "📖 Receitas e Cardápio",
-    ])
+    aba = st.radio(
+        "Seção da Cozinha:",
+        options=["📋 Pedidos", "📦 Estoque", "📖 Receitas e Cardápio"],
+        horizontal=True,
+        key="nav_cozinha_principal",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    with aba1:
+    if aba == "📋 Pedidos":
         secao_pedidos()
-    with aba2:
+    elif aba == "📦 Estoque":
         _secao_estoque()
-    with aba3:
+    elif aba == "📖 Receitas e Cardápio":
         _secao_receitas()

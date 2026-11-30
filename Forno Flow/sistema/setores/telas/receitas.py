@@ -183,14 +183,356 @@ def estornar_estoque_receita(cursor, produto_id, qtd_pedida, data_hora):
             WHERE id = ?
         """, (quantidade_estornada, item["ingrediente_id"]))
 
-        # Certifique-se de que o CHECK de movimentacoes_estoque.tipo no banco.py inclui 'estorno'
         cursor.execute("""
             INSERT INTO movimentacoes_estoque (ingrediente_id, tipo, quantidade, custo_total, data_hora)
             VALUES (?, 'estorno', ?, ?, ?)
         """, (item["ingrediente_id"], quantidade_estornada, custo_estorno, data_hora))
 
 
-# cadastrar receita
+# listar produtos ativos
+
+def listar_produtos_ativos():
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, nome, categoria, preco
+            FROM produtos
+            WHERE ativo = 1
+            ORDER BY id
+        """)
+        produtos = cursor.fetchall()
+
+        cardapio = []
+        for prod in produtos:
+            custo = calcular_custo_receita(prod["id"], cursor=cursor)
+            lucro = round(prod["preco"] - custo, 2)
+            margem_pct = round((lucro / prod["preco"]) * 100, 1) if prod["preco"] > 0 else 0.0
+            disponivel = capacidade_producao(prod["id"], cursor=cursor)
+
+            cardapio.append({
+                "id": prod["id"],
+                "nome": prod["nome"],
+                "categoria": prod["categoria"],
+                "preco": float(prod["preco"]),
+                "custo": custo,
+                "lucro": lucro,
+                "margem_pct": margem_pct,
+                "disponivel": disponivel
+            })
+        return cardapio
+    finally:
+        conexao.close()
+
+
+# =====================================================================
+# MOTORES PARA INTERFACE WEB (STREAMLIT)
+# =====================================================================
+
+def cadastrar_receita_motor(nome, categoria, preco, itens):
+    nome_limpo = nome.strip() if nome else ""
+    cat_limpa = categoria.strip() if categoria else ""
+
+    if not nome_limpo:
+        return False, "O nome do produto não pode ficar vazio."
+    if not cat_limpa:
+        return False, "A categoria do produto não pode ficar vazia."
+    if preco is None or float(preco) < 0:
+        return False, "O preço de venda não pode ser negativo."
+    if not itens:
+        return False, "Adicione pelo menos 1 ingrediente à receita antes de salvar."
+
+    itens_agrupados = {}
+    for ing_id, qtd in itens:
+        if qtd is None or float(qtd) <= 0:
+            return False, "A quantidade de cada ingrediente na receita deve ser maior que zero."
+        itens_agrupados[int(ing_id)] = round(float(qtd), 4)
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+
+        for ing_id in itens_agrupados:
+            cursor.execute("""
+                SELECT id
+                FROM estoque
+                WHERE id = ? AND ativo = 1
+            """, (ing_id,))
+            if not cursor.fetchone():
+                return False, f"Ingrediente ID {ing_id} não encontrado ou desativado no estoque."
+
+        preco_final = round(float(preco), 2)
+        cursor.execute("""
+            INSERT INTO produtos (nome, categoria, preco, ativo)
+            VALUES (?, ?, ?, 1)
+        """, (nome_limpo, cat_limpa, preco_final))
+        produto_id = cursor.lastrowid
+
+        for ing_id, qtd_nec in itens_agrupados.items():
+            cursor.execute("""
+                INSERT INTO receitas (produto_id, ingrediente_id, quantidade_necessaria)
+                VALUES (?, ?, ?)
+            """, (produto_id, ing_id, qtd_nec))
+
+        conexao.commit()
+        return True, f"Produto '{nome_limpo}' cadastrado com sucesso no cardápio!"
+    except sqlite3.IntegrityError:
+        conexao.rollback()
+        return False, "Já existe um produto cadastrado com esse nome."
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def obter_ficha_tecnica_motor(produto_id):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, nome, categoria, preco
+            FROM produtos
+            WHERE id = ? AND ativo = 1
+        """, (produto_id,))
+        produto = cursor.fetchone()
+
+        if not produto:
+            return None
+
+        cursor.execute("""
+            SELECT e.id AS ingrediente_id,
+                   e.ingrediente,
+                   e.unidade,
+                   e.custo_unitario,
+                   e.quantidade AS saldo_atual,
+                   e.ativo AS ingrediente_ativo,
+                   r.quantidade_necessaria
+            FROM receitas r
+            INNER JOIN estoque e ON r.ingrediente_id = e.id
+            WHERE r.produto_id = ?
+            ORDER BY e.ingrediente ASC
+        """, (produto_id,))
+        registros = cursor.fetchall()
+
+        itens_ficha = []
+        for item in registros:
+            qtd_nec = float(item["quantidade_necessaria"] or 0.0)
+            custo_unit = float(item["custo_unitario"] or 0.0)
+            saldo = float(item["saldo_atual"] or 0.0)
+            custo_item = round(qtd_nec * custo_unit, 2)
+
+            if item["ingrediente_ativo"] == 0 or qtd_nec <= 0:
+                rendimento = 0
+            else:
+                rendimento = int(round(saldo / qtd_nec, 6))
+
+            itens_ficha.append({
+                "ingrediente_id": item["ingrediente_id"],
+                "ingrediente": item["ingrediente"],
+                "unidade": item["unidade"],
+                "quantidade_necessaria": qtd_nec,
+                "custo_item": custo_item,
+                "saldo_atual": saldo,
+                "ingrediente_ativo": item["ingrediente_ativo"],
+                "rendimento": rendimento,
+            })
+
+        preco_venda = float(produto["preco"] or 0.0)
+        custo_total = calcular_custo_receita(produto_id, cursor=cursor)
+        lucro = round(preco_venda - custo_total, 2)
+        margem_pct = round((lucro / preco_venda) * 100, 1) if preco_venda > 0 else 0.0
+        capacidade = capacidade_producao(produto_id, cursor=cursor)
+
+        return {
+            "id": produto["id"],
+            "nome": produto["nome"],
+            "categoria": produto["categoria"],
+            "preco": preco_venda,
+            "custo_total": custo_total,
+            "lucro": lucro,
+            "margem_pct": margem_pct,
+            "capacidade": capacidade,
+            "itens": itens_ficha,
+        }
+    finally:
+        conexao.close()
+
+
+def editar_item_receita_motor(produto_id, acao, ingrediente_id, quantidade=None):
+    acao_limpa = acao.strip().lower() if acao else ""
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT id, nome
+            FROM produtos
+            WHERE id = ? AND ativo = 1
+        """, (produto_id,))
+        produto = cursor.fetchone()
+
+        if not produto:
+            return False, "Produto não encontrado ou desativado."
+
+        if acao_limpa == "alterar":
+            if quantidade is None or float(quantidade) <= 0:
+                return False, "A quantidade do ingrediente deve ser maior que zero."
+
+            cursor.execute("""
+                SELECT e.ingrediente, e.unidade
+                FROM receitas r
+                INNER JOIN estoque e ON r.ingrediente_id = e.id
+                WHERE r.produto_id = ? AND r.ingrediente_id = ?
+            """, (produto_id, ingrediente_id))
+            item = cursor.fetchone()
+
+            if not item:
+                return False, "Ingrediente não encontrado nesta receita."
+
+            qtd_nova = round(float(quantidade), 4)
+            cursor.execute("""
+                UPDATE receitas
+                SET quantidade_necessaria = ?
+                WHERE produto_id = ? AND ingrediente_id = ?
+            """, (qtd_nova, produto_id, ingrediente_id))
+            conexao.commit()
+            return True, f"Quantidade de '{item['ingrediente']}' atualizada para {qtd_nova:g} {item['unidade']}!"
+
+        elif acao_limpa == "adicionar":
+            if quantidade is None or float(quantidade) <= 0:
+                return False, "A quantidade do ingrediente deve ser maior que zero."
+
+            cursor.execute("""
+                SELECT id, ingrediente, unidade
+                FROM estoque
+                WHERE id = ? AND ativo = 1
+            """, (ingrediente_id,))
+            insumo = cursor.fetchone()
+
+            if not insumo:
+                return False, "Ingrediente inválido ou desativado no estoque."
+
+            cursor.execute("""
+                SELECT 1
+                FROM receitas
+                WHERE produto_id = ? AND ingrediente_id = ?
+            """, (produto_id, ingrediente_id))
+            if cursor.fetchone():
+                return False, "Este ingrediente já faz parte da receita."
+
+            qtd_nova = round(float(quantidade), 4)
+            cursor.execute("""
+                INSERT INTO receitas (produto_id, ingrediente_id, quantidade_necessaria)
+                VALUES (?, ?, ?)
+            """, (produto_id, ingrediente_id, qtd_nova))
+            conexao.commit()
+            return True, f"Ingrediente '{insumo['ingrediente']}' adicionado à receita!"
+
+        elif acao_limpa == "remover":
+            cursor.execute("""
+                SELECT r.ingrediente_id, e.ingrediente, e.ativo AS ingrediente_ativo
+                FROM receitas r
+                INNER JOIN estoque e ON r.ingrediente_id = e.id
+                WHERE r.produto_id = ?
+            """, (produto_id,))
+            itens_atuais = cursor.fetchall()
+
+            if len(itens_atuais) <= 1:
+                return False, "Operação bloqueada: a receita precisa manter pelo menos 1 ingrediente."
+
+            mapa_itens = {it["ingrediente_id"]: it for it in itens_atuais}
+            if ingrediente_id not in mapa_itens:
+                return False, "Este ingrediente não faz parte da receita."
+
+            ativos_restantes = sum(
+                1 for it in itens_atuais
+                if it["ingrediente_id"] != ingrediente_id and it["ingrediente_ativo"] == 1
+            )
+            if ativos_restantes == 0 and any(it["ingrediente_ativo"] == 1 for it in itens_atuais):
+                return False, "A receita precisa manter pelo menos 1 ingrediente ativo no estoque."
+
+            nome_ing = mapa_itens[ingrediente_id]["ingrediente"]
+            cursor.execute("""
+                DELETE FROM receitas
+                WHERE produto_id = ? AND ingrediente_id = ?
+            """, (produto_id, ingrediente_id))
+            conexao.commit()
+            return True, f"Ingrediente '{nome_ing}' removido da receita."
+
+        else:
+            return False, "Ação de edição inválida."
+
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def alterar_preco_produto_motor(produto_id, novo_preco):
+    if novo_preco is None or float(novo_preco) < 0:
+        return False, "O preço de venda não pode ser negativo."
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT nome
+            FROM produtos
+            WHERE id = ? AND ativo = 1
+        """, (produto_id,))
+        produto = cursor.fetchone()
+
+        if not produto:
+            return False, "Produto não encontrado ou já desativado."
+
+        preco_final = round(float(novo_preco), 2)
+        cursor.execute("""
+            UPDATE produtos
+            SET preco = ?
+            WHERE id = ?
+        """, (preco_final, produto_id))
+        conexao.commit()
+        return True, f"Preço de '{produto['nome']}' atualizado para R$ {preco_final:.2f}!"
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+def desativar_produto_motor(produto_id):
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        cursor.execute("""
+            SELECT nome
+            FROM produtos
+            WHERE id = ? AND ativo = 1
+        """, (produto_id,))
+        produto = cursor.fetchone()
+
+        if not produto:
+            return False, "Produto não encontrado ou já desativado."
+
+        cursor.execute("""
+            UPDATE produtos
+            SET ativo = 0
+            WHERE id = ?
+        """, (produto_id,))
+        conexao.commit()
+        return True, f"Produto '{produto['nome']}' desativado do cardápio com sucesso!"
+    except sqlite3.Error as erro:
+        conexao.rollback()
+        return False, f"Erro no banco de dados: {erro}"
+    finally:
+        conexao.close()
+
+
+# =====================================================================
+# FUNÇÕES DE TERMINAL (CLI ORIGINAL)
+# =====================================================================
 
 def cadastrar_receita():
     print("\n--- CADASTRAR PRODUTO E FICHA TÉCNICA ---")
@@ -300,44 +642,6 @@ def cadastrar_receita():
         conexao.close()
 
 
-# listar produtos ativos
-
-def listar_produtos_ativos():
-    conexao = conectar()
-    try:
-        cursor = conexao.cursor()
-        cursor.execute("""
-            SELECT id, nome, categoria, preco
-            FROM produtos
-            WHERE ativo = 1
-            ORDER BY id
-        """)
-        produtos = cursor.fetchall()
-
-        cardapio = []
-        for prod in produtos:
-            custo = calcular_custo_receita(prod["id"], cursor=cursor)
-            lucro = round(prod["preco"] - custo, 2)
-            margem_pct = round((lucro / prod["preco"]) * 100, 1) if prod["preco"] > 0 else 0.0
-            disponivel = capacidade_producao(prod["id"], cursor=cursor)
-
-            cardapio.append({
-                "id": prod["id"],
-                "nome": prod["nome"],
-                "categoria": prod["categoria"],
-                "preco": prod["preco"],
-                "custo": custo,
-                "lucro": lucro,
-                "margem_pct": margem_pct,
-                "disponivel": disponivel
-            })
-        return cardapio
-    finally:
-        conexao.close()
-
-
-# consultar receita
-
 def consultar_receitas():
     print("\n--- CARDÁPIO E RENTABILIDADE DAS RECEITAS ---")
     cardapio = listar_produtos_ativos()
@@ -354,8 +658,6 @@ def consultar_receitas():
             f"Lucro: R$ {item['lucro']:.2f} ({item['margem_pct']}%) | Disponível hoje: {status_estoque}"
         )
 
-
-# consultar ficha técnica
 
 def consultar_ficha_tecnica():
     print("\n--- CONSULTAR FICHA TÉCNICA ---")
@@ -451,8 +753,6 @@ def consultar_ficha_tecnica():
     finally:
         conexao.close()
 
-
-# editar receita
 
 def editar_receita():
     print("\n--- EDITAR INGREDIENTES DA RECEITA ---")
@@ -661,8 +961,6 @@ def editar_receita():
     finally:
         conexao.close()
 
-
-# alterar preço ou desativar produto
 
 def editar_ou_desativar_produto():
     print("\n--- ALTERAR PREÇO OU DESATIVAR PRODUTO ---")

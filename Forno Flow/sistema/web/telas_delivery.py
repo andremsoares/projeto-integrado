@@ -1,5 +1,12 @@
 import streamlit as st
+import pandas as pd
 from web.notificacoes import notificar, exibir_notificacoes
+from web.graficos import (
+    grafico_pizza_status,
+    grafico_barras,
+    grafico_linha_area,
+    agrupar_evolucao_diaria,
+)
 from setores.delivery import buscar_entregas
 from setores.telas.pedidos import (
     liberar_entrega_motor,
@@ -10,7 +17,6 @@ from setores.telas.pedidos import (
 def _aba_operacao_entregas():
     st.subheader("Fila e Operação de Entregas")
 
-    # Exibe em destaque o último código gerado para não sumir após o st.rerun()
     ultimo_codigo = st.session_state.get("ultimo_codigo_delivery")
     if ultimo_codigo:
         col_msg, col_fechar = st.columns([4, 1])
@@ -35,14 +41,26 @@ def _aba_operacao_entregas():
     aguardando_delivery = [e for e in entregas if e["status"] == "em preparo"]
     aguardando_cozinha = [e for e in entregas if e["status"] == "aprovado"]
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("🛵 Em Rota (Saiu para Entrega)", len(em_rota))
-    c2.metric("📦 Prontos para Liberar (Em Preparo)", len(aguardando_delivery))
-    c3.metric("👨‍🍳 Aguardando Cozinha (Aprovado)", len(aguardando_cozinha))
+    col_kpi, col_pizza = st.columns([1.3, 1])
+
+    with col_kpi:
+        c1, c2, c3 = st.columns(3)
+        c1.metric("🛵 Em Rota", len(em_rota))
+        c2.metric("📦 Em Preparo", len(aguardando_delivery))
+        c3.metric("👨‍🍳 Aprovado", len(aguardando_cozinha))
+
+    with col_pizza:
+        df_fila = pd.DataFrame({
+            "Status": ["Saiu para Entrega", "Em Preparo", "Aprovado"],
+            "Quantidade": [len(em_rota), len(aguardando_delivery), len(aguardando_cozinha)],
+        })
+        df_fila = df_fila[df_fila["Quantidade"] > 0]
+        if not df_fila.empty:
+            fig_fila = grafico_pizza_status(df_fila, "Status", "Quantidade", altura=250)
+            st.plotly_chart(fig_fila, use_container_width=True, key="deliv_pizza_fila")
 
     st.divider()
 
-    # 1. Pedidos em rota (aguardando validação do código de 4 dígitos)
     st.markdown("### 🛵 Em Rota — Concluir Entrega com Código")
     if not em_rota:
         st.info("Nenhum pedido na rua no momento.")
@@ -88,7 +106,6 @@ def _aba_operacao_entregas():
 
     st.divider()
 
-    # 2. Pedidos em preparo (prontos para o delivery liberar e gerar código)
     st.markdown("### 📦 Aguardando Liberação do Delivery (Em Preparo)")
     if not aguardando_delivery:
         st.info("Nenhum pedido em preparo aguardando saída para entrega.")
@@ -129,7 +146,6 @@ def _aba_operacao_entregas():
 
     st.divider()
 
-    # 3. Pedidos aprovados (ainda aguardando início na cozinha)
     st.markdown("### 👨‍🍳 Aguardando Início na Cozinha (Aprovado)")
     if not aguardando_cozinha:
         st.info("Nenhum pedido aguardando início na cozinha.")
@@ -171,6 +187,7 @@ def _aba_historico_entregas():
         return
 
     concluidas = [e for e in historico if e["status"] == "concluido"]
+    canceladas = [e for e in historico if e["status"] == "cancelado"]
     total_taxas = sum(e["taxa_entrega"] for e in concluidas)
     total_pedidos = sum(e["valor_total"] for e in concluidas)
 
@@ -178,6 +195,59 @@ def _aba_historico_entregas():
     c1.metric("Entregas Concluídas", len(concluidas))
     c2.metric("Total Arrecadado (Pedidos)", f"R$ {total_pedidos:.2f}")
     c3.metric("Total em Taxas de Entrega", f"R$ {total_taxas:.2f}")
+
+    st.divider()
+
+    # gráficos de pizza e barras
+    col_g1, col_g2 = st.columns([1, 1.2])
+
+    with col_g1:
+        st.markdown("#### Status das Entregas (%)")
+        df_st = pd.DataFrame({
+            "Status": ["Concluídas", "Canceladas"],
+            "Quantidade": [len(concluidas), len(canceladas)],
+        })
+        df_st = df_st[df_st["Quantidade"] > 0]
+        if not df_st.empty:
+            fig_st = grafico_pizza_status(df_st, "Status", "Quantidade", altura=300)
+            st.plotly_chart(fig_st, use_container_width=True, key="deliv_pizza_hist")
+
+    with col_g2:
+        st.markdown("#### Entregas Concluídas por Bairro")
+        if concluidas:
+            df_b = (
+                pd.DataFrame(concluidas)
+                .groupby("bairro", as_index=False)
+                .size()
+                .rename(columns={"bairro": "Bairro", "size": "Entregas"})
+            )
+            fig_b = grafico_barras(
+                df_b,
+                col_x="Bairro",
+                col_y="Entregas",
+                cores="#3B82F6",
+                titulo_y="Entregas",
+                altura=300,
+            )
+            st.plotly_chart(fig_b, use_container_width=True, key="deliv_bar_bairro")
+        else:
+            st.info("Nenhuma entrega concluída para agrupar por bairro.")
+
+    # evolução diária de arrecadação com linha preenchida
+    df_evol_taxas = agrupar_evolucao_diaria(concluidas, col_data="data_hora", col_valor="taxa_entrega")
+    if not df_evol_taxas.empty:
+        st.markdown("#### Evolução Diária de Taxas de Entrega (R$)")
+        fig_area = grafico_linha_area(
+            df_evol_taxas,
+            col_x="Data",
+            col_y="Valor",
+            cor_linha="#8B5CF6",
+            cor_area="rgba(139, 92, 246, 0.20)",
+            prefixo_y="R$ ",
+            titulo_y="Taxas (R$)",
+            altura=290,
+        )
+        st.plotly_chart(fig_area, use_container_width=True, key="deliv_area_taxas")
 
     st.divider()
 
@@ -202,13 +272,19 @@ def tela_delivery():
     st.title("🛵 Aba Delivery")
     exibir_notificacoes()
 
-    aba1, aba2 = st.tabs([
-        "🚦 Fila e Operação",
-        "📜 Histórico e Taxas",
-    ])
+    aba = st.radio(
+        "Seção do Delivery:",
+        options=[
+            "🚦 Fila e Operação",
+            "📜 Histórico e Taxas",
+        ],
+        horizontal=True,
+        key="nav_delivery_principal",
+        label_visibility="collapsed",
+    )
+    st.divider()
 
-    with aba1:
+    if aba == "🚦 Fila e Operação":
         _aba_operacao_entregas()
-
-    with aba2:
+    elif aba == "📜 Histórico e Taxas":
         _aba_historico_entregas()

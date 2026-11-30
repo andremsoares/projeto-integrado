@@ -205,6 +205,41 @@ def aprovar_pedido(cliente, itens, forma_pagamento, tipo_entrega, bairro, taxa_e
     finally:
         conexao.close()
 
+# motor web: registrar e aprovar pedido pelo Streamlit
+
+def registrar_pedido_motor(cliente, itens, forma_pagamento, tipo_entrega, bairro=None, taxa_entrega=0.0):
+    try:
+        cliente_limpo = cliente.strip() if cliente else ""
+        bairro_limpo = bairro.strip() if (tipo_entrega == "entrega" and bairro) else None
+        taxa_limpa = round(float(taxa_entrega), 2) if tipo_entrega == "entrega" else 0.0
+
+        validar_pedido(
+            cliente_limpo,
+            itens,
+            forma_pagamento,
+            tipo_entrega,
+            bairro_limpo,
+            taxa_limpa,
+        )
+
+        aprovado = aprovar_pedido(
+            cliente_limpo,
+            itens,
+            forma_pagamento,
+            tipo_entrega,
+            bairro_limpo,
+            taxa_limpa,
+        )
+
+        if not aprovado:
+            return False, "Pedido recusado: estoque insuficiente ou produto indisponível."
+
+        return True, f"Pedido de '{cliente_limpo}' aprovado e enviado para a cozinha!"
+
+    except (ValueError, OverflowError) as erro:
+        return False, str(erro)
+    except sqlite3.Error as erro:
+        return False, f"Erro no banco de dados: {erro}"
 
 # listar pedidos (fila ativa ou histórico)
 

@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 from web.notificacoes import exibir_notificacoes
 from web.estilo import renderizar_kpi_card
+from web.graficos import grafico_pizza_status, grafico_barras
 from setores.financeiro import (
     resumo_financeiro_motor,
     faturamento_pagamento_motor,
@@ -15,7 +16,7 @@ def _aba_fechamento_caixa(periodo):
     st.subheader("Resumo Financeiro e Fechamento de Caixa")
     dados = resumo_financeiro_motor(periodo)
 
-    # Linha 1: Cards KPI em destaque com dados reais do período
+    # cards e kpi em destaque
     c1, c2, c3 = st.columns(3)
     with c1:
         renderizar_kpi_card(
@@ -64,18 +65,26 @@ def _aba_fechamento_caixa(periodo):
         df_comp = pd.DataFrame({
             "Indicador": [
                 "Receita Produtos",
-                "Custo Produção (CMV)",
+                "Custo (CMV)",
                 "Perdas Estoque",
                 "Resultado Operacional",
             ],
-            "Valor (R$)": [
+            "Valor": [
                 dados["receita_produtos"],
                 dados["custo_producao"],
                 dados["perdas_estoque"],
                 dados["resultado_operacional"],
             ],
         })
-        st.bar_chart(df_comp.set_index("Indicador"))
+        fig_comp = grafico_barras(
+            df_comp,
+            col_x="Indicador",
+            col_y="Valor",
+            cores=["#3B82F6", "#F59E0B", "#EF4444", "#10B981"],
+            prefixo_y="R$ ",
+            titulo_y="Valor (R$)",
+        )
+        st.plotly_chart(fig_comp, use_container_width=True, key="fin_bar_dre")
 
 
 def _aba_formas_pagamento(periodo):
@@ -89,23 +98,40 @@ def _aba_formas_pagamento(periodo):
     df = pd.DataFrame(dados)
     df["forma_pagamento"] = df["forma_pagamento"].str.capitalize()
 
-    col_graf, col_tab = st.columns([1.1, 1])
+    col_pizza, col_bar = st.columns(2)
 
-    with col_graf:
-        st.markdown("#### Total Recebido por Meio de Pagamento (R$)")
-        st.bar_chart(df.set_index("forma_pagamento")[["total_recebido"]])
-
-    with col_tab:
-        st.markdown("#### Detalhamento para Conferência de Caixa")
-        df_exibicao = df.rename(
-            columns={
-                "forma_pagamento": "Forma de Pagamento",
-                "qtd_pedidos": "Pedidos",
-                "total_recebido": "Total Recebido (R$)",
-                "percentual": "Participação (%)",
-            }
+    with col_pizza:
+        st.markdown("#### Participação por Meio de Pagamento (%)")
+        fig_pizza = grafico_pizza_status(
+            df,
+            col_nome="forma_pagamento",
+            col_valor="total_recebido",
+            prefixo_valor="R$ ",
         )
-        st.dataframe(df_exibicao, use_container_width=True, hide_index=True)
+        st.plotly_chart(fig_pizza, use_container_width=True, key="fin_pizza_pag")
+
+    with col_bar:
+        st.markdown("#### Total Recebido por Meio de Pagamento (R$)")
+        fig_bar = grafico_barras(
+            df,
+            col_x="forma_pagamento",
+            col_y="total_recebido",
+            cores="#6366F1",
+            prefixo_y="R$ ",
+            titulo_y="Recebido (R$)",
+        )
+        st.plotly_chart(fig_bar, use_container_width=True, key="fin_bar_pag")
+
+    st.markdown("#### Detalhamento para Conferência de Caixa")
+    df_exibicao = df.rename(
+        columns={
+            "forma_pagamento": "Forma de Pagamento",
+            "qtd_pedidos": "Pedidos",
+            "total_recebido": "Total Recebido (R$)",
+            "percentual": "Participação (%)",
+        }
+    )
+    st.dataframe(df_exibicao, use_container_width=True, hide_index=True)
 
 
 def _aba_rentabilidade_produtos(periodo):
@@ -127,7 +153,16 @@ def _aba_rentabilidade_produtos(periodo):
             "lucro_total": "Lucro (R$)",
         }
     )
-    st.bar_chart(df_graf.set_index("Produto")[["Receita (R$)", "Custo (R$)", "Lucro (R$)"]])
+    fig_rent = grafico_barras(
+        df_graf,
+        col_x="Produto",
+        col_y=["Receita (R$)", "Custo (R$)", "Lucro (R$)"],
+        cores=["#3B82F6", "#F59E0B", "#10B981"],
+        prefixo_y="R$ ",
+        titulo_y="Valor (R$)",
+        agrupado=True,
+    )
+    st.plotly_chart(fig_rent, use_container_width=True, key="fin_bar_rent")
 
     st.markdown("#### Tabela Completa de Margem por Produto")
     df_tabela = df[
@@ -158,26 +193,50 @@ def _aba_custos_estoque(periodo):
 
     st.divider()
 
-    col_pos, col_graf = st.columns([1, 1.3])
+    col_pos, col_pizza, col_graf = st.columns([0.85, 1, 1.25])
 
     with col_pos:
-        st.markdown("#### Posição Atual do Estoque")
-        st.metric("Capital Parado em Estoque", f"R$ {dados['valor_estoque_atual']:.2f}")
-        st.metric("Insumos Ativos Cadastrados", dados["total_insumos_ativos"])
-        st.metric("Insumos em Nível Crítico", dados["insumos_criticos"])
+        st.markdown("#### Posição Atual")
+        st.metric("Capital Parado", f"R$ {dados['valor_estoque_atual']:.2f}")
+        st.metric("Insumos Ativos", dados["total_insumos_ativos"])
+        st.metric("Nível Crítico", dados["insumos_criticos"])
+
+    with col_pizza:
+        st.markdown("#### Status dos Insumos (%)")
+        total_ativos = dados["total_insumos_ativos"]
+        criticos = dados["insumos_criticos"]
+        if total_ativos > 0:
+            df_saude = pd.DataFrame({
+                "Status": ["Normais", "Críticos"],
+                "Quantidade": [max(0, total_ativos - criticos), criticos],
+            })
+            df_saude = df_saude[df_saude["Quantidade"] > 0]
+            fig_saude = grafico_pizza_status(df_saude, "Status", "Quantidade", altura=300)
+            st.plotly_chart(fig_saude, use_container_width=True, key="fin_pizza_estoque")
+        else:
+            st.info("Nenhum insumo ativo.")
 
     with col_graf:
-        st.markdown("#### Movimentação Financeira de Insumos no Período (R$)")
+        st.markdown("#### Movimentação de Insumos (R$)")
         df_mov = pd.DataFrame({
-            "Tipo": ["Compras (Entrada)", "Saída por Venda", "Perdas / Descartes", "Estornos"],
-            "Valor (R$)": [
+            "Tipo": ["Compras", "Saída Venda", "Perdas", "Estornos"],
+            "Valor": [
                 dados["total_compras"],
                 dados["total_saida_vendas"],
                 dados["total_perdas"],
                 dados["total_estornos"],
             ],
         })
-        st.bar_chart(df_mov.set_index("Tipo"))
+        fig_mov = grafico_barras(
+            df_mov,
+            col_x="Tipo",
+            col_y="Valor",
+            cores=["#10B981", "#3B82F6", "#EF4444", "#8B5CF6"],
+            prefixo_y="R$ ",
+            titulo_y="Valor (R$)",
+            altura=300,
+        )
+        st.plotly_chart(fig_mov, use_container_width=True, key="fin_bar_mov")
 
 
 def _aba_entregas_cancelamentos(periodo):
@@ -200,22 +259,53 @@ def _aba_entregas_cancelamentos(periodo):
 
     st.divider()
 
-    st.markdown("#### Taxas e Volume de Entregas por Bairro")
+    col_pizza, col_bairros = st.columns([1, 1.3])
+
+    with col_pizza:
+        st.markdown("#### Status / Modalidade dos Pedidos (%)")
+        df_mod = pd.DataFrame({
+            "Status": ["Entregas", "Retiradas", "Cancelados"],
+            "Quantidade": [ent["qtd_pedidos"], ret["qtd_pedidos"], dados["qtd_cancelados"]],
+        })
+        df_mod = df_mod[df_mod["Quantidade"] > 0]
+        if not df_mod.empty:
+            fig_mod = grafico_pizza_status(df_mod, "Status", "Quantidade")
+            st.plotly_chart(fig_mod, use_container_width=True, key="fin_pizza_ent_canc")
+        else:
+            st.info("Nenhum pedido registrado neste período.")
+
+    with col_bairros:
+        st.markdown("#### Taxas de Entrega por Bairro (R$)")
+        if dados["bairros"]:
+            df_bairros = pd.DataFrame(dados["bairros"]).rename(
+                columns={
+                    "bairro": "Bairro",
+                    "qtd_entregas": "Entregas",
+                    "total_taxas": "Total Taxas (R$)",
+                }
+            )
+            fig_b = grafico_barras(
+                df_bairros,
+                col_x="Bairro",
+                col_y="Total Taxas (R$)",
+                cores="#8B5CF6",
+                prefixo_y="R$ ",
+                titulo_y="Taxas (R$)",
+            )
+            st.plotly_chart(fig_b, use_container_width=True, key="fin_bar_bairros")
+        else:
+            st.info("Nenhuma entrega concluída neste período.")
+
     if dados["bairros"]:
-        df_bairros = pd.DataFrame(dados["bairros"]).rename(
+        st.markdown("#### Detalhamento por Bairro")
+        df_bairros_tab = pd.DataFrame(dados["bairros"]).rename(
             columns={
                 "bairro": "Bairro",
                 "qtd_entregas": "Entregas",
                 "total_taxas": "Total Taxas (R$)",
             }
         )
-        col_g, col_t = st.columns([1.2, 1])
-        with col_g:
-            st.bar_chart(df_bairros.set_index("Bairro")[["Total Taxas (R$)"]])
-        with col_t:
-            st.dataframe(df_bairros, use_container_width=True, hide_index=True)
-    else:
-        st.info("Nenhuma entrega concluída neste período.")
+        st.dataframe(df_bairros_tab, use_container_width=True, hide_index=True)
 
 
 def tela_financeiro():
@@ -235,21 +325,30 @@ def tela_financeiro():
     )
     periodo = opcoes_periodo[escolha]
 
-    aba1, aba2, aba3, aba4, aba5 = st.tabs([
-        "📊 Fechamento de Caixa",
-        "💳 Formas de Pagamento",
-        "🏆 Rentabilidade por Produto",
-        "📦 Custos e Perdas",
-        "🛵 Entregas e Cancelamentos",
-    ])
+    st.divider()
 
-    with aba1:
+    aba = st.radio(
+        "Seção do Financeiro:",
+        options=[
+            "📊 Fechamento de Caixa",
+            "💳 Formas de Pagamento",
+            "🏆 Rentabilidade por Produto",
+            "📦 Custos e Perdas",
+            "🛵 Entregas e Cancelamentos",
+        ],
+        horizontal=True,
+        key="nav_financeiro_principal",
+        label_visibility="collapsed",
+    )
+    st.divider()
+
+    if aba == "📊 Fechamento de Caixa":
         _aba_fechamento_caixa(periodo)
-    with aba2:
+    elif aba == "💳 Formas de Pagamento":
         _aba_formas_pagamento(periodo)
-    with aba3:
+    elif aba == "🏆 Rentabilidade por Produto":
         _aba_rentabilidade_produtos(periodo)
-    with aba4:
+    elif aba == "📦 Custos e Perdas":
         _aba_custos_estoque(periodo)
-    with aba5:
+    elif aba == "🛵 Entregas e Cancelamentos":
         _aba_entregas_cancelamentos(periodo)

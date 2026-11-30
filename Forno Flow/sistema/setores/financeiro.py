@@ -2,6 +2,7 @@ import sqlite3
 from datetime import datetime
 from banco import conectar
 
+
 # auxiliar interno: monta filtro de período ('hoje', 'mes' ou 'tudo')
 
 def _montar_filtro_periodo(periodo="tudo", coluna="data_hora"):
@@ -16,6 +17,7 @@ def _montar_filtro_periodo(periodo="tudo", coluna="data_hora"):
         return "", []
     else:
         raise ValueError("Período inválido. Use 'hoje', 'mes' ou 'tudo'.")
+
 
 # motor 1: resumo geral / fechamento de caixa (apenas pedidos concluídos)
 
@@ -81,6 +83,7 @@ def resumo_financeiro_motor(periodo="tudo"):
     finally:
         conexao.close()
 
+
 # motor 2: faturamento agrupado por forma de pagamento
 
 def faturamento_pagamento_motor(periodo="tudo"):
@@ -120,6 +123,7 @@ def faturamento_pagamento_motor(periodo="tudo"):
         return resultado
     finally:
         conexao.close()
+
 
 # motor 3: ranking de rentabilidade por produto
 
@@ -166,6 +170,7 @@ def rentabilidade_produtos_motor(periodo="tudo"):
         return ranking
     finally:
         conexao.close()
+
 
 # motor 4: custos de compras, perdas e capital parado no estoque
 
@@ -218,6 +223,7 @@ def custos_estoque_motor(periodo="tudo"):
     finally:
         conexao.close()
 
+
 # motor 5: relatório de entregas vs retiradas, taxas por bairro e cancelamentos
 
 def entregas_cancelamentos_motor(periodo="tudo"):
@@ -235,7 +241,20 @@ def entregas_cancelamentos_motor(periodo="tudo"):
             FROM pedidos
             WHERE status = 'concluido'
             {filtro_sql}
-            GROUP BY bairro
+            GROUP BY tipo_entrega
+        """, params)
+        por_tipo = {row["tipo_entrega"]: row for row in cursor.fetchall()}
+
+        # Entregas e taxas agrupadas por bairro (concluídas)
+        cursor.execute(f"""
+            SELECT COALESCE(bairro, 'Não informado') AS bairro,
+                   COUNT(*) AS qtd_entregas,
+                   COALESCE(SUM(taxa_entrega), 0) AS total_taxas
+            FROM pedidos
+            WHERE status = 'concluido'
+              AND tipo_entrega = 'entrega'
+            {filtro_sql}
+            GROUP BY COALESCE(bairro, 'Não informado')
             ORDER BY qtd_entregas DESC, total_taxas DESC
         """, params)
         bairros = [
@@ -278,6 +297,7 @@ def entregas_cancelamentos_motor(periodo="tudo"):
     finally:
         conexao.close()
 
+
 def escolher_periodo():
     print("\nSelecione o período do relatório:")
     print("1 - Hoje")
@@ -301,6 +321,7 @@ def escolher_periodo():
         return None, None
 
     return mapa_periodos[opcao]
+
 
 # tela 1: resumo geral / fechamento de caixa
 
@@ -328,6 +349,7 @@ def exibir_resumo_financeiro():
     print(f"(-) Perdas de estoque:       R$ {dados['perdas_estoque']:.2f}")
     print("=" * 52)
     print(f"(=) Resultado operacional:   R$ {dados['resultado_operacional']:.2f}")
+
 
 # tela 2: faturamento por forma de pagamento
 
@@ -373,6 +395,7 @@ def exibir_faturamento_pagamento():
         f"| {'TOTAL':<18} | {total_pedidos:^7} | R$ {total_geral:>12.2f} | {'100.0%':>11}  |"
     )
     print("+--------------------+---------+-----------------+--------------+")
+
 
 # tela 3: rentabilidade por produto (ranking de vendas e margem)
 
@@ -430,6 +453,7 @@ def exibir_rentabilidade_produtos():
     )
     print("+----------------------+--------------+-----+-------------+-------------+-------------+--------+")
 
+
 # tela 4: custos de compras, perdas e capital parado no estoque
 
 def exibir_custos_estoque():
@@ -454,6 +478,7 @@ def exibir_custos_estoque():
     print(f"Insumos ativos cadastrados:     {dados['total_insumos_ativos']}")
     print(f"Insumos em nível crítico:       {dados['insumos_criticos']}")
     print("=" * 60)
+
 
 # tela 5: relatório de entregas, taxas por bairro e cancelamentos
 
@@ -499,6 +524,7 @@ def exibir_entregas_cancelamentos():
         f"Valor total cancelado: R$ {dados['valor_cancelado']:.2f}"
     )
     print("=" * 60)
+
 
 def menu_financeiro():
     while True:

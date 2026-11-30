@@ -1,11 +1,17 @@
+import os
 import sys
+import threading
+
 sys.dont_write_bytecode = True
+
 import streamlit as st
+
 st.set_page_config(
     page_title="Forno Flow — Gestão de Restaurante",
     page_icon="🍕",
     layout="wide",
 )
+
 from banco import inicializar_banco
 from autenticacao import (
     gerente_configurado,
@@ -21,10 +27,36 @@ from web.telas_delivery import tela_delivery
 
 aplicar_estilo_global()
 
+if st.session_state.get("encerrar_app"):
+    renderizar_logo(subtitulo="badge")
+    st.title("👋 Sistema Encerrado")
+    st.success(
+        "O servidor foi finalizado com segurança. Você já pode fechar esta aba do navegador."
+    )
+    threading.Timer(1.0, os._exit, args=(0,)).start()
+    st.stop()
+
 inicializar_banco()
 
 if "usuario_logado" not in st.session_state:
     st.session_state["usuario_logado"] = None
+
+
+def _botao_sair_sistema(chave="btn_confirmar_saida"):
+    st.divider()
+    _, col_sair = st.columns([3, 1])
+    with col_sair:
+        with st.popover("🚪 Sair do Sistema", use_container_width=True):
+            st.warning("Deseja realmente encerrar o sistema?")
+            if st.button(
+                "Confirmar Saída",
+                key=chave,
+                type="primary",
+                use_container_width=True,
+            ):
+                st.session_state["encerrar_app"] = True
+                st.rerun()
+
 
 def tela_primeiro_acesso():
     renderizar_logo(subtitulo="badge")
@@ -83,6 +115,8 @@ def tela_primeiro_acesso():
         st.success("Configuração concluída! Redirecionando para o login...")
         st.rerun()
 
+    _botao_sair_sistema("btn_confirmar_saida_init")
+
 
 def tela_login():
     renderizar_logo(subtitulo="badge")
@@ -135,6 +169,8 @@ def tela_login():
             for u in usuarios
         ]
         st.dataframe(tabela_status, use_container_width=True, hide_index=True)
+
+    _botao_sair_sistema("btn_confirmar_saida_login")
 
 
 def exibir_area_logada(usuario):
