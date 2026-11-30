@@ -10,6 +10,7 @@ from banco import inicializar_banco
 from setores.gerente import menu_gerente
 from setores.cozinha import menu_cozinha
 from setores.delivery import menu_delivery
+from setores.financeiro import menu_financeiro
 
 
 def main():
@@ -45,7 +46,7 @@ def main():
             case 2:
                 menu_cozinha()
             case 3:
-                print("Financeiro (em desenvolvimento)")
+                menu_financeiro()
             case 4:
                 menu_delivery()
             case _:

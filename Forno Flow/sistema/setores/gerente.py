@@ -1,6 +1,5 @@
 from autenticacao import gerenciar_senhas
 
-
 def menu_gerente():
     while True:
         print("\n========== PAINEL DO GERENTE ==========")
