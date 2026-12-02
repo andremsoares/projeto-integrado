@@ -1,7 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  /* ========================================================================
-     1. MENU MOBILE INTERATIVO (HAMBÚRGUER + TOUCH)
-     ======================================================================== */
+
   const botaoMenuMobile = document.getElementById('botao-menu-mobile');
   const menuNavegacao = document.getElementById('menu-navegacao');
   const linksNavegacao = menuNavegacao ? menuNavegacao.querySelectorAll('a') : [];
@@ -23,7 +21,6 @@ document.addEventListener('DOMContentLoaded', () => {
       alternarMenuMobile();
     });
 
-    // Fecha o menu ao tocar ou clicar fora dele
     document.addEventListener('click', (evento) => {
       if (
         menuNavegacao.classList.contains('menu-aberto') &&
@@ -44,7 +41,6 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }, { passive: true });
 
-    // Fecha o menu suavemente ao selecionar qualquer opção
     linksNavegacao.forEach((linkNavegacao) => {
       linkNavegacao.addEventListener('click', () => {
         alternarMenuMobile(false);
@@ -52,9 +48,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  /* ========================================================================
-     2. CARROSSEL INTERATIVO COM TOUCH (SWIPE) E BOTÕES (< e >)
-     ======================================================================== */
+  const botaoAssistir = document.querySelector('.botao-secundario');
+  const dashboardPreview = document.getElementById('dashboard-preview');
+  const videoContainer = document.getElementById('video-container');
+  const meuVideoGravado = document.getElementById('meu-video-gravado');
+
+  if (botaoAssistir && dashboardPreview && videoContainer && meuVideoGravado) {
+    botaoAssistir.addEventListener('click', (evento) => {
+      evento.preventDefault();
+      
+
+      dashboardPreview.style.display = 'none';
+      
+
+      videoContainer.style.display = 'flex';
+      
+
+      meuVideoGravado.play().catch((erro) => {
+        console.log("Reprodução automática impedida pelo navegador:", erro);
+      });
+    });
+  }
+
   const janelaCarrossel = document.getElementById('janela-carrossel');
   const trilhaCards = document.getElementById('trilha-cards-diferenciais');
   const botaoAnterior = document.getElementById('botao-carrossel-anterior');
@@ -115,7 +130,6 @@ document.addEventListener('DOMContentLoaded', () => {
     botaoProximo.addEventListener('click', avancarCard);
     botaoAnterior.addEventListener('click', voltarCard);
 
-    // Eventos Touch (Swipe natural com o dedo)
     janelaCarrossel.addEventListener('touchstart', (evento) => {
       if (!carrosselTabletEstaAtivo() || evento.touches.length !== 1) return;
       posicaoInicialX = evento.touches[0].clientX;
@@ -132,7 +146,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const diferencaX = toqueAtualX - posicaoInicialX;
       const diferencaY = toqueAtualY - posicaoInicialY;
 
-      // Só arrasta horizontalmente se o movimento for predominantemente horizontal
       if (Math.abs(diferencaX) > Math.abs(diferencaY)) {
         deslocamentoAtualX = diferencaX;
         const deslocamentoBase = indiceAtual * calcularLarguraDeslocamento();
