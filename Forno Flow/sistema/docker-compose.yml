@@ -1,0 +1,29 @@
+services:
+  dns:
+    image: coredns/coredns:latest
+    container_name: fornoflow-dns
+    command: -conf /Corefile
+    volumes:
+      - ./dns/Corefile:/Corefile:ro
+    ports:
+      - "53:53/udp"
+      - "53:53/tcp"
+    restart: unless-stopped
+
+  web:
+    image: nginx:alpine
+    container_name: fornoflow-web
+    volumes:
+      - ./landing:/usr/share/nginx/html:ro
+    ports:
+      - "80:80"
+    restart: unless-stopped
+
+  python:
+    build: .
+    container_name: fornoflow-python
+    volumes:
+      - ./sistema.db:/app/sistema.db
+    ports:
+      - "8501:8501"
+    restart: unless-stopped

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Infinity Code</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <img src="landing-page/img/logo.png" alt="Logo" class="logo-cabecalho">
+
+    <nav class="menu-navegacao" id="menu-navegacao" aria-label="Navegação principal">
+      <a href="#produtos" class="link-navegacao">Produtos</a>
+      <a href="#recursos" class="link-navegacao">Recursos</a>
+      <a href="#sobre-nos" class="link-navegacao">Sobre nós</a>
+      <a href="#contatos" class="link-navegacao">Contatos</a>
+      <a href="https://github.com/andremsoares/projeto-integrado" class="botao-acessar-sistema">
+        <span>Acessar </span><span class="texto-acessar-sistema-desktop">o sistema</span>
+        <img class="icone-seta" src="./landing-page/img/icons8-right-96.png" alt="">
+      </a>
+    </nav>
+
+    <img src="./landing-page/img/menu.png" alt="Menu" class="icone-menu-mobile" id="botao-menu-mobile" role="button" tabindex="0" aria-label="Abrir menu" aria-expanded="false">
+  </header>
+  <hr class="divisor-cabecalho">
+
+  <section class="secao-principal" id="produtos">
+    <div class="conteudo-principal">
+      <div class="etiqueta-sistema-pizzarias">SISTEMA PARA PIZZARIAS</div>
+      <div class="cabecalho-titulo-principal">
+        <h1 class="titulo-principal">Forno <span class="destaque-titulo">Flow</span></h1>
+        <img class="icone-pizza-neon" src="./landing-page/img/91f98813-d1e6-4bec-9708-b373883f494c.png" alt="led pizza">
+      </div>
+      <p class="subtitulo-principal"><strong>Controle seus pedidos,</strong></p>
+      <p class="subtitulo-principal"><strong>faça seu <span class="destaque-roxo">delivery decolar.</span></strong></p>
+      <p class="visivel-tablet-desktop descricao-principal">O sistema completo da Infinity Code para gerenciar seu negócio de forma simples, rápida e eficiente.</p>
+      <div class="grupo-botoes-principais">
+        <div class="botao-primario">
+          <p>Comece agora</p>
+          <img class="icone-seta" src="./landing-page/img/icons8-right-96.png" alt="">
+        </div>
+        <div class="botao-secundario">
+          <img class="icone-play" src="./landing-page/img/icons8-play-dentro-de-um-círculo-96.png" alt="">
+          <p>Assista ao vídeo</p>
+        </div>
+      </div>
+    </div>
+    
+    <div class="container-imagem-sistema">
+
+      <div id="dashboard-preview" class="container-conteudo-troca">
+        <img class="imagem-previa-sistema" src="landing-page/img/Captura de tela 2026-11-18 223406.png" alt="sistema">
+      </div>
+
+
+      <div id="video-container" class="container-conteudo-troca" style="display: none;">
+        <video id="meu-video-gravado" controls class="video-sistema-estilo">
+          <source src="landing-page/img/video_sistema.mp4" type="video/mp4">
+          Seu navegador não suporta reprodução de vídeo.
+        </video>
+      </div>
+    </div>
+  </section>
+
+  <div class="secao-beneficios">
+    <section class="grade-beneficios">
+      <div class="item-beneficio-com-borda">
+        <img class="icone-beneficio" src="landing-page/img/icons8-raio-96.png" alt="raio">
+        <br>Integração com delivery
+      </div>
+      
+      <div class="item-beneficio">
+        <img class="icone-beneficio" src="landing-page/img/icons8-gráfico-96.png" alt="grafico">
+        <br>Relatórios avançados
+      </div>
+      
+      <div class="item-beneficio-com-borda">
+        <img class="icone-beneficio" src="landing-page/img/icons8-upload-para-nuvem-96.png" alt="upload">
+        <br>Backup em nuvem
+      </div>
+      
+      <div class="item-beneficio">
+        <img class="icone-beneficio" src="landing-page/img/icons8-segurança-verificada-96.png" alt="proteção">
+        <br>Segurança de ponta
+      </div>
+      
+      <div class="item-beneficio-com-borda">
+        <img class="icone-beneficio" src="landing-page/img/icons8-fone-de-ouvido-96.png" alt="suporte">
+        <br>Suporte especializado
+      </div>
+      
+      <div class="item-beneficio">
+        <img class="icone-beneficio" src="landing-page/img/icons8-coroa-96.png" alt="coroa">
+        <br>Planos flexíveis
+      </div>
+    </section>
+  </div>
+
+  <section class="secao-diferenciais" id="recursos">
+    <div class="coluna-texto-diferenciais">
+      <div class="etiqueta-diferenciais">POR QUE ESCOLHER FORNO FLOW?</div>
+      <p class="titulo-diferenciais"><strong>Tudo o que sua pizzaria precisa, <span class="destaque-roxo">em um só lugar.</span></strong></p>
+      <p class="visivel-tablet-desktop descricao-diferenciais">Mais organização, controle e crescimento para o seu comércio, com uma plataforma intuitiva e fácil de usar.</p>
+      <div class="botao-recursos-tablet-desktop">
+        <p>Conheça todos os recursos</p>
+        <img class="icone-seta" src="./landing-page/img/icons8-right-96.png" alt="">
+      </div>
+    </div>
+
+    <div class="wrapper-carrossel-diferenciais">
+      <button type="button" class="botao-carrossel" id="botao-carrossel-anterior" aria-label="Card anterior">&lt;</button>
+      <div class="janela-carrossel" id="janela-carrossel">
+        <div class="trilha-cards-diferenciais" id="trilha-cards-diferenciais">
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-carrinho-de-compras-96.png" alt="compras">
+            <p>Pedidos em tempo real</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Acompanhe cada pedido instantaneamente.</span>
+          </div>
+
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-grupo-de-fundo-selecionado-96.png" alt="clientes">
+            <p>Gestão de clientes</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Gerencie seus clientes de forma organizada.</span>
+          </div>
+
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-verifique-o-dólar-96.png" alt="financeiro">
+            <p>Controle financeiro</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Acompanhe entradas, saídas e faturamento diário.</span>
+          </div>
+
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-termos-e-condições-96.png" alt="cardapio">
+            <p>Cardápio digital</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Organize sabores, tamanhos e promoções facilmente.</span>
+          </div>
+
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-configurações-96.png" alt="personalização">
+            <p>Personalização</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Adapte o sistema à rotina da sua pizzaria.</span>
+          </div>
+
+          <div class="card-diferencial">
+            <img class="icone-card-diferencial" src="landing-page/img/icons8-fone-de-ouvido-96.png" alt="suporte">
+            <p>Suporte de verdade</p>
+            <span class="visivel-tablet-desktop descricao-card-diferencial">Conte com atendimento dedicado sempre que precisar.</span>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="botao-carrossel" id="botao-carrossel-proximo" aria-label="Próximo card">&gt;</button>
+    </div>
+
+    <div class="container-botao-roxo apenas-mobile">
+      <div class="botao-recursos-mobile">
+        <p>Conheça todos os recursos</p>
+        <img class="icone-seta" src="./landing-page/img/icons8-right-96.png" alt="">
+      </div>
+    </div>
+  </section>
+
+  <hr class="divisor-secao">
+
+  <section class="secao-como-funciona">
+    <div class="coluna-texto-como-funciona">
+      <div class="etiqueta-como-funciona">COMO FUNCIONA</div>
+      <p><strong>Comece a usar em <span class="destaque-roxo">poucos passos.</span></strong></p>
+      <span class="visivel-tablet-desktop descricao-como-funciona">Configure sua pizzaria, personalize seu cardápio e comece a receber pedidos em minutos.</span>
+    </div>
+    <div class="lista-passos">
+      <div class="item-passo">
+        <div class="numero-passo">1</div>
+        <img class="icone-seta" src="landing-page/img/icons8-direita-96.png" alt="seta roxa">
+        <p>Cadastre sua pizzaria</p>
+      </div>
+
+      <div class="item-passo">
+        <div class="numero-passo">2</div>
+        <img class="icone-seta" src="landing-page/img/icons8-direita-96.png" alt="seta roxa">
+        <p>Configure seu cardápio</p>
+      </div>
+
+      <div class="item-passo">
+        <div class="numero-passo">3</div>
+        <img class="icone-seta" src="landing-page/img/icons8-direita-96.png" alt="seta roxa">
+        <p>Receba pedidos e gerencie tudo</p>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divisor-secao">
+
+  <section class="secao-planos-sobre" id="sobre-nos">
+    <div class="coluna-texto-planos">
+      <div class="etiqueta-planos">PLANOS E PREÇOS</div>
+      <p class="titulo-planos-linha-1"><strong>Uma solução completa,</strong></p>
+      <p class="titulo-planos-linha-2"><strong>desenvolvida por quem entende.</strong></p>
+      <p class="visivel-tablet-desktop descricao-planos">Com a qualidade e inovação da Infinity Code, o <span class="destaque-nome-sistema">Forno Flow</span> foi criado para simplificar a gestão da sua pizzaria e impulsionar seu negócio.</p>
+      <div class="container-botao-roxo visivel-flex-tablet-desktop">
+        <div class="botao-sobre-sistema-tablet-desktop">
+          <p>Conheça mais sobre o sistema</p>
+          <img class="icone-seta" src="landing-page/img/icons8-right-96.png" alt="seta">
+        </div>
+      </div>
+    </div>
+
+    <div class="conteudo-vantagens-planos">
+      <div class="lista-vantagens-planos">
+        <div class="item-vantagem-plano">
+          <div class="icone-check-fundo">
+            <img class="icone-check" src="landing-page/img/icons8-selecionado-96.png" alt="icone">
+          </div>
+          <p>Suporte especializado da Infinity Code</p>
+        </div>
+        <div class="item-vantagem-plano">
+          <div class="icone-check-fundo">
+            <img class="icone-check" src="landing-page/img/icons8-selecionado-96.png" alt="icone">
+          </div>
+          <p>Atualizações constantes</p>
+        </div>
+        <div class="item-vantagem-plano">
+          <div class="icone-check-fundo">
+            <img class="icone-check" src="landing-page/img/icons8-selecionado-96.png" alt="icone">
+          </div>
+          <p>Segurança e estabilidade</p>
+        </div>
+        <div class="item-vantagem-plano">
+          <div class="icone-check-fundo">
+            <img class="icone-check" src="landing-page/img/icons8-selecionado-96.png" alt="icone">
+          </div>
+          <p>Tecnologia de ponta</p>
+        </div>
+      </div>
+      <img class="ilustracao-maos-parceria" src="landing-page/img/fcdffcb5-68f2-475a-bbe3-7c4272f0a0ca.png" alt="mãos">
+    </div>
+    <div class="container-botao-roxo">
+      <div class="botao-sobre-sistema-mobile">
+        <p>Conheça mais sobre o sistema</p>
+        <img class="icone-seta" src="landing-page/img/icons8-right-96.png" alt="seta">
+      </div>
+    </div>
+  </section>
+
+  <hr class="divisor-secao">
+
+  <section class="secao-avaliacoes">
+    <div class="cabecalho-avaliacoes">
+      <div class="etiqueta-avaliacoes">AVALIAÇÕES</div>
+      <p><strong>O que nossos clientes dizem</strong></p>
+    </div>
+    <div class="grade-avaliacoes">
+      <div class="card-avaliacao">
+        <p>"O Forno Flow mudou nossa rotina! Agora conseguimos controlar tudo de forma muito mais fácil."</p>
+        <div class="info-cliente">
+          <div class="avatar-cliente">B</div>
+          <div class="dados-autor-nota">
+            <div class="nome-autor">-Bela Pizza</div>
+            <div class="estrelas-avaliacao">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-avaliacao">
+        <p>"Sistema incrível, atendimento excelente e suporte sempre presente."</p>
+        <div class="info-cliente-espacado">
+          <div class="avatar-cliente">D</div>
+          <div class="dados-autor-nota">
+            <div class="nome-autor">-Dom Pizza</div>
+            <div class="estrelas-avaliacao">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-avaliacao card-avaliacao-extra">
+        <p>"Mais agilidade no delivery e relatórios que realmente ajudam no nosso negócio."</p>
+        <div class="info-cliente">
+          <div class="avatar-cliente">L</div>
+          <div class="dados-autor-nota">
+            <div class="nome-autor">-La Pizza</div>
+            <div class="estrelas-avaliacao">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-avaliacao card-avaliacao-extra">
+        <p>"Muito completo e simples de usar. O sistema está me ajudando muito."</p>
+        <div class="info-cliente">
+          <div class="avatar-cliente">T</div>
+          <div class="dados-autor-nota">
+            <div class="nome-autor">-Tartarugas Pizza</div>
+            <div class="estrelas-avaliacao">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+              <img class="icone-estrela" src="landing-page/img/icons8-estrela-96.png" alt="estrela">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="link-ver-mais">Ver mais ...</p>
+    </div>
+  </section>
+
+  <section class="secao-chamada-final">
+    <div class="container-chamada-final">
+      <div class="banner-chamada-final">
+        <div>
+          <p>
+            <strong>
+              <span class="texto-chamada-final">Pronto para levar sua pizzaria para o </span>
+              <span class="destaque-chamada-final">próximo nível?</span>
+            </strong>
+          </p>
+          <p class="visivel-tablet-desktop subtitulo-chamada-final">Comece agora mesmo com o FornoFlow e descubra o poder de um sistema feito para seu negócio.</p>
+        </div>
+        <div class="botao-chamada-final">
+          <span>Conheça mais sobre o sistema</span>
+          <img class="icone-seta" src="landing-page/img/icons8-right-96.png" alt="seta">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divisor-secao">
+
+  <footer class="rodape" id="contatos">
+    <div class="conteudo-superior-rodape">
+      <img class="logo-rodape" src="landing-page/img/logo.png" alt="logo-final">
+      <nav class="visivel-tablet-desktop navegacao-rodape" aria-label="Links do rodapé">
+        <a href="#produtos">Produtos</a>
+        <a href="#recursos">Recursos</a>
+        <a href="#sobre-nos">Sobre nós</a>
+        <a href="#contatos">Contatos</a>
+      </nav>
+      <div class="lista-redes-sociais">
+        <div class="botao-rede-social">
+          <img class="icone-rede-social" src="landing-page/img/icons8-instagram-96 1.png" alt="insta">
+        </div>
+
+        <div class="botao-rede-social">
+          <img class="icone-rede-social" src="landing-page/img/icons8-facebook-96 1.png" alt="face">
+        </div>
+
+        <div class="botao-rede-social">
+          <img class="icone-rede-social" src="landing-page/img/icons8-linkedin-100 1.png" alt="linkedin">
+        </div>
+      </div>
+    </div>
+    <hr class="divisor-rodape">
+    <div class="rodape-inferior">
+      <p>@ 2026 Infinity Code. Todos os direitos reservados.</p>
+      <p class="creditos-rodape">Feito com carinho por Infinity Code</p>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
