@@ -1,0 +1,14 @@
+fornoflow.local:53 {
+    hosts {
+        192.168.0.10 fornoflow.local
+        192.168.0.10 www.fornoflow.local
+        192.168.0.10 app.fornoflow.local
+        fallthrough
+    }
+    forward . 8.8.8.8
+    log
+}
+
+.:53 {
+    forward . 8.8.8.8
+}
