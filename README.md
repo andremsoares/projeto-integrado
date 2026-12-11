@@ -88,12 +88,15 @@ O ambiente de produção do **FornoFlow** opera sobre uma arquitetura de micross
 Com o Docker instalado no servidor Linux, construa e inicie os serviços da aplicação:
 
 ```bash
-git clone [https://github.com/](https://github.com/)[andremsoares]/[projeto-integrado].git
+# 1. Clonar o repositório
+git clone [https://github.com/andremsoares/](https://github.com/andremsoares/)[nome-do-repositorio].git
 cd [nome-do-repositorio]
 
+# 2. Subir a aplicação Python/Streamlit
 docker build -t sistema-python ./docker
 docker run -d --name fornoflow-python -p 8501:8501 sistema-python
 
+# 3. Subir a Landing Page no Nginx
 docker run -d --name fornoflow-web -p 80:80 -v $(pwd)/landing-page:/usr/share/nginx/html:ro nginx:alpine
 ```
 
@@ -111,15 +114,15 @@ streamlit run app.py
 
 ---
 
-## 👨‍💻 Equipe Launch Code
+## 👨‍💻 Equipe Infinity Code
 
 Projeto idealizado, documentado e desenvolvido pelos integrantes abaixo, com divisão de responsabilidades técnicas:
 
 | Integrante | Papel no Projeto | Principais Entregas Técnicas | Contato |
 | :--- | :--- | :--- | :--- |
-| **André Soares** | **Gerência do Projeto e Fullstack** | Coordenação do cronograma, integração entre front-end, back-end e infraestrutura de rede, documentação de requisitos e implantação. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/[anremsoares]) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)]([https://linkedin.com/in/\[andre\]](https://www.linkedin.com/in/andr%C3%A9-soares-6b2b4b323/)) |
-| **Renan Abreu** | **Desenvolvedor Front-end** | Prototipação de wireframes, identidade visual, desenvolvimento da Landing Page (HTML/CSS) e experiência de interface do usuário. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/[nansilvaabreu-ui]) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)]((https://www.linkedin.com/in/renan-abreu-67161834a/) |
-| **Henrique Araujo** | **Desenvolvedor Back-end e DBA** | Arquitetura lógica em Python, modelagem e persistência de dados, regras de negócio e estruturação dos serviços da aplicação. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/[EhoRick]) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://linkedin.com/in/[henrique]) |
+| **André Soares** | **Gerência do Projeto e Fullstack** | Coordenação do cronograma, integração entre front-end, back-end e infraestrutura de rede, documentação de requisitos e implantação. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/andremsoares) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/andr%C3%A9-soares-6b2b4b323/) |
+| **Renan Abreu** | **Desenvolvedor Front-end** | Prototipação de wireframes, identidade visual, desenvolvimento da Landing Page (HTML/CSS) e experiência de interface do usuário. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/nansilvaabreu-ui) [![LinkedIn](https://img.shields.io/badge/LinkedIn-0A66C2?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/renan-abreu-67161834a/) |
+| **Henrique Araujo** | **Desenvolvedor Back-end e DBA** | Arquitetura lógica em Python, modelagem e persistência de dados, regras de negócio e estruturação dos serviços da aplicação. | [![GitHub](https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/EhoRick) |
 
 ---
 
