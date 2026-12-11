@@ -31,6 +31,22 @@ Mais do que um código isolado, o projeto simula um ambiente corporativo real de
 
 ---
 
+## 🎬 Demonstração do Sistema (Entrega Oficial)
+
+Assista à apresentação completa do **FornoFlow** em operação, demonstrando a arquitetura cliente-servidor em rede local, o acesso via DNS (`.local`), a Landing Page e as funcionalidades do sistema principal:
+
+<div align="center">
+  <a href="https://youtu.be/J3alND3tLbM" target="_blank">
+    <img src="./images/empresa-logo.png" alt="Demonstração do Sistema FornoFlow" width="600" />
+  </a>
+  <br /><br />
+  <a href="https://youtu.be/J3alND3tLbM" target="_blank">
+    <img src="https://img.shields.io/badge/Assistir_Demonstra%C3%A7%C3%A3o_no_YouTube-FF0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Assistir no YouTube" />
+  </a>
+</div>
+
+---
+
 ## 🎓 Integração Curricular (Matérias Aplicadas)
 
 Cada componente do **FornoFlow** foi construído aplicando diretamente os fundamentos das cinco disciplinas do curso:
@@ -88,15 +104,12 @@ O ambiente de produção do **FornoFlow** opera sobre uma arquitetura de micross
 Com o Docker instalado no servidor Linux, construa e inicie os serviços da aplicação:
 
 ```bash
-# 1. Clonar o repositório
 git clone [https://github.com/andremsoares/](https://github.com/andremsoares/)[nome-do-repositorio].git
 cd [nome-do-repositorio]
 
-# 2. Subir a aplicação Python/Streamlit
 docker build -t sistema-python ./docker
 docker run -d --name fornoflow-python -p 8501:8501 sistema-python
 
-# 3. Subir a Landing Page no Nginx
 docker run -d --name fornoflow-web -p 80:80 -v $(pwd)/landing-page:/usr/share/nginx/html:ro nginx:alpine
 ```
 
